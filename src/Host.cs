@@ -1,0 +1,48 @@
+using System;
+using System.IO;
+using System.Windows.Forms;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+class Host:Form {
+ WebView2 view=new WebView2();
+ bool test;
+ const string origin="https://forge.local/";
+ [STAThread] static void Main(string[] args){
+ Application.EnableVisualStyles();
+ Application.Run(new Host{test=args.Length==1 && args[0]=="--test"});
+ }
+ protected override async void OnLoad(EventArgs e){
+ base.OnLoad(e);
+ Text="FORGE 3D   |   Character Studio";
+ MinimumSize=new System.Drawing.Size(990,680);
+ Width=1380;Height=900;
+ if(!test)WindowState=FormWindowState.Maximized;
+ Controls.Add(view);view.Dock=DockStyle.Fill;
+ Directory.SetCurrentDirectory(AppDomain.CurrentDomain.BaseDirectory);
+ try{
+ var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),test?"Forge3DTest":"Forge3D"));
+ await view.EnsureCoreWebView2Async(env);
+ var w=view.CoreWebView2;
+ w.SetVirtualHostNameToFolderMapping("forge.local",Path.GetFullPath("app"),CoreWebView2HostResourceAccessKind.DenyCors);
+ w.NavigationStarting+=(s,a)=>{if(!a.Uri.StartsWith(origin))a.Cancel=true;};
+ w.NewWindowRequested+=(s,a)=>a.Handled=true;
+ w.WebMessageReceived+=async(s,a)=>{
+ if(!test||!a.Source.StartsWith(origin))return;
+ try{
+ var v=a.TryGetWebMessageAsString().Split(new[]{'|'},2);
+ switch(v[0]){
+ case "shot":
+ if(v[1]=="body"||v[1]=="paint"||v[1]=="cloth"||v[1]=="depth")
+ using(var f=File.Create("tests/"+v[1]+".png"))await w.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,f);
+ break;
+ case "forge":File.WriteAllText("examples/Atlas.forge",v[1]);break;
+ case "glb":case "ai":case "cloth":case "gear":case "skin":File.WriteAllBytes("examples/"+v[0]+".glb",Convert.FromBase64String(v[1]));break;
+ case "done":File.WriteAllText("tests/results.txt",v[1]);Close();break;
+ case "error":File.WriteAllText("tests/error.txt",v[1]);Close();break;
+ }
+ }catch(Exception ex){File.WriteAllText("tests/error.txt",ex.ToString());Close();}
+ };
+ w.Navigate(origin+"index.html"+(test?"?test":""));
+ }catch(Exception ex){if(test)File.WriteAllText("tests/error.txt",ex.ToString());else MessageBox.Show("Confira o WebView2 e a pasta app.\n"+ex.Message);Close();}
+ }
+}
