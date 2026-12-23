@@ -9,3 +9,4 @@ Fase 5 · Dois painéis, costuras e ida e volta de SVG e DXF
 Fase 6 · Simulação Verlet com restrições e persistência do tecido
 Fase 7 · Rig corporal, quatro ciclos e peças independentes
 Fase 8 · Exportação modular e redução por células. Revisar movimento da raiz e interseções
+Fase 9 · Raiz e pesos corrigidos na pose de teste. Worker cancelável, estampas, salvamento nativo e reabertura do disco. Abertura normal verificada. Versão 0.1 com limites em KNOWN_LIMITATIONS.md.

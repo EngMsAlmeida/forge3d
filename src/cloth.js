@@ -18,7 +18,7 @@ export function garment(pattern,seams,top,scale,stiff){
  if(side&&((!i&&seams[0])||(i===N&&seams[1])))link(a,a-size,.94,0)
  }
  let g=geometry(pts,uv,ix),old=pts.map(v=>v.clone()),fixed=new Set(pins),delta=new V()
- function step(gravity,rx,rz){
+ function step(gravity,rx,rz,pelvis=.9){
  pts.forEach((v,i)=>{if(fixed.has(i))return;delta.subVectors(v,old[i]).multiplyScalar(.97);old[i].copy(v);v.add(delta);v.y-=gravity/14400})
  for(let iter=0;iter<5;iter++){
  for(let [a,b,k,l] of links){
@@ -29,7 +29,7 @@ export function garment(pattern,seams,top,scale,stiff){
  if(!fixed.has(b))pts[b].sub(delta)
  }
  for(let v of pts){
- let q=Math.hypot(v.x/rx,(v.z-.025)/rz)
+ let taper=1-.30*Math.min(1,Math.max(0,(v.y-pelvis)/.14));let q=Math.hypot(v.x/rx,(v.z-.025)/rz)/taper
  if(q<1&&q>0){v.x/=q;v.z=.025+(v.z-.025)/q}
  }
  }
@@ -38,4 +38,5 @@ export function garment(pattern,seams,top,scale,stiff){
  }
  return {g,step}
 }
+
 

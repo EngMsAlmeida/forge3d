@@ -6,7 +6,7 @@ import {OBJLoader} from 'three/addons/loaders/OBJLoader.js'
 import {OBJExporter} from 'three/addons/exporters/OBJExporter.js'
 import {body,defaults,validate,deform,V} from './core'
 import {garment} from './cloth'
-import {depth} from './depth'
+import {depth,cancelDepth} from './depth'
 const test=location.search==='?test',send=(k,v)=>chrome.webview.postMessage(k+'|'+v),$=s=>document.querySelector(s),wait=t=>new Promise(r=>setTimeout(r,t))
 document.body.innerHTML=`<header><svg viewBox="0 0 36 36" fill="#ffaa4b"><path d="M2 3H35L29 11H10V17H25L19 25H10V34L2 28Z"/></svg><strong>FORGE <span>3D</span></strong><nav></nav><button id="new">Novo</button><button id="open">Abrir</button><button id="save" class="primary">Salvar</button></header>
 <main><aside id="left"></aside><article><div class="tools"></div><small id="help"></small><div id="badge"></div></article><aside id="right"></aside></main>
@@ -23,8 +23,8 @@ range=(t,a,b,v,f,p=right,step=1)=>{let o=el(el(p,'label',t),'output',v),i=el(p,'
 const pick=(accept,f)=>{let i=document.createElement('input');i.type='file';i.accept=accept;i.onchange=()=>{if(i.files[0])f(i.files[0])};i.click()},
 dataURL=b=>new Promise((r,j)=>{let f=new FileReader();f.onload=()=>r(f.result);f.onerror=j;f.readAsDataURL(b)}),
 loadImage=async url=>{if(!/^data:image\/(png|webp|jpeg);/i.test(url))throw Error('Imagem incompatível');let i=new Image();i.src=url;await i.decode();return i},
-download=async(name,data)=>{let b=data instanceof Blob?data:new Blob([data]);if(window.showSaveFilePicker&&!test){try{let f=await showSaveFilePicker({suggestedName:name}),w=await f.createWritable();await w.write(b);await w.close();status('Salvo · '+f.name);return}catch(e){if(e.name==='AbortError')return;if(e.name!=='SecurityError')throw e}}
-let a=document.createElement('a');a.download=name;a.href=URL.createObjectURL(b);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
+download=async(name,data)=>{let b=data instanceof Blob?data:new Blob([data]);send('save',name+'|'+(await dataURL(b)).split(',')[1])}
+if(!test)chrome.webview.addEventListener('message',e=>status(e.data))
 const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}),canvas=renderer.domElement
 renderer.setClearColor(0,0);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));view.append(canvas)
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(32,1,.01,100),orbit=new OrbitControls(camera,canvas),root=new T.Group(),grid=new T.GridHelper(8,80,0x71757a,0x515459)
@@ -73,11 +73,17 @@ function save(){return JSON.stringify({...project,layers:layers.map(({c,...l})=>
 async function load(data){
  let p=JSON.parse(data)
  if(p.forge!==1||![512,1024,2048,4096].includes(p.resolution)||!Object.keys(defaults).every(k=>Number.isFinite(p.p?.[k])&&p.p[k]>0&&p.p[k]<300)||!Array.isArray(p.items)||!Array.isArray(p.hidden))throw Error('Projeto .forge inválido')
+ if(!p.refs||!p.items.every(d=>typeof d.name==='string'&&/^(Mochila|Modelo|Relevo) [0-9]+( \+)*$/.test(d.name)&&d.xyz?.length===3&&d.rot?.length===3&&[...d.xyz,...d.rot,d.scale].every(Number.isFinite))||!/^#[a-f0-9]{6}$/i.test(p.base)||!Number.isFinite(p.rough)||!Number.isFinite(p.metal))throw Error('Dados de projeto inválidos')
+ if(p.dress?.print)await loadImage(p.dress.print)
+ if(p.dress){
+ let d=p.dress
+ if(!Array.isArray(d.pattern)||d.pattern.length!==2||!d.pattern.every(a=>Array.isArray(a)&&a.length>=2&&a.length<=24&&a.every(w=>w>=300&&w<=1150))||!d.seams||![d.top,d.length,d.stiff,d.gravity,d.rough].every(Number.isFinite)||d.baked&&!d.baked.every(Number.isFinite))throw Error('Molde inválido')
+ }
  let imgs=await Promise.all((p.layers||[]).map(l=>loadImage(l.url)))
  let models=await Promise.all(p.items.map(decodeItem))
  Object.keys(parts).forEach(k=>put(k));playing=sim=false;project=p;chosen='Corpo';ref=Object.keys(p.refs)[0]||'Frente'
  atlas.width=atlas.height=p.resolution
- layers=imgs.map((img,i)=>{let {url,...meta}=p.layers[i],l=Object.assign(layer(meta.name),meta);l.c.getContext('2d').drawImage(img,0,0);return l})
+ layers=imgs.map((img,i)=>{let {url,...meta}=p.layers[i],l=Object.assign(layer(meta.name),{alpha:meta.alpha,on:meta.on,blend:meta.blend});l.c.getContext('2d').drawImage(img,0,0);return l})
  delete p.layers;if(!layers.length)layers.push(layer('Pintura 01'));active=layers.length-1;history=[];redo=[]
  mix();makeBody();recloth();models.forEach((m,i)=>install(m,p.items[i]))
  ui('Corpo');frame();status('Projeto carregado')
@@ -121,6 +127,8 @@ function anatomy(){
  }
 }
 function ui(tab=workspace){
+ if(workspace==='Movimento'&&tab!=='Movimento'){playing=false;clock=0;joints.forEach(b=>b.rotation.x=0);helper.visible=false;skeletonShown=false}
+ 
  workspace=tab;let nav=$('nav');nav.replaceChildren()
  let pages={Criar:create,Corpo:anatomy,Textura:paint,Moda:fashion,Acessórios:equipment,Movimento:motion,Exportar:exportPage}
  for(let k in pages)btn(nav,k,()=>ui(k),workspace===k?'active':'')
@@ -270,10 +278,10 @@ function create(){
  let img=el(right,'img');img.src=project.refs[ref]
  btn(row(),'Remover imagem',()=>{delete project.refs[ref];ui()})
  h('Profundidade por IA')
- btn(row(),busy?'Processando…':'Gerar relevo 3D',async()=>{
- if(busy)return
- busy=true;status('Calculando profundidade em CPU…')
- try{await img.decode();let src=project,piece=await relief(img);if(src===project)await addItem('Relevo',piece,'glb')}finally{busy=false}
+ btn(row(),busy?'Cancelar geração':'Gerar relevo 3D',async()=>{
+ if(busy)return cancelDepth.abort?.()
+ busy=true;ui();status('Calculando profundidade em CPU…')
+ try{await img.decode();let src=project,piece=await relief(img);if(src===project)await addItem('Relevo',piece,'glb')}finally{busy=false;if(workspace==='Criar')ui()}
  },'primary')
  }
  note('Uma vista por vez. O relevo mantém o fundo da foto e não reconstrói costas ou anatomia.')
@@ -332,6 +340,10 @@ function recloth(){
  if(!d.pattern.every(p=>p.length>=2&&p.length<=24&&p.every(w=>w>=300&&w<=1150)))throw Error('Largura do painel fora de 300–1150 mm')
  cloth=garment(d.pattern,d.seams,d.top/1000,d.length/1000,d.stiff)
  let m=new T.Mesh(cloth.g,new T.MeshStandardMaterial({color:d.color,side:T.DoubleSide,roughness:d.rough}))
+ if(d.print){
+ let map=new T.TextureLoader().load(d.print,()=>{map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.setScalar(d.repeat||1);map.center.set(.5,.5);map.rotation=(d.angle||0)*Math.PI/180;map.needsUpdate=true})
+ m.material.map=map
+ }
  if(d.baked?.length===cloth.g.attributes.position.array.length){cloth.g.attributes.position.array.set(d.baked);cloth.g.computeVertexNormals()}
  put('Roupa',m);if(d.bound)bindDress()
 }
@@ -371,7 +383,7 @@ function cutFile(d,svg){
 }
 function fashion(){
  let r=row(),d=project.dress
- for(let [title,profile,length,top] of [['Saia',[570,710,755,840],420,1050],['Túnica',[740,670,720,800],650,1340],['Reto',[720,720,720],350,1060]]){
+ for(let [title,profile,length,top] of [['Saia',[555,725,845,890],420,1050],['Túnica',[740,670,720,800],650,1340],['Reto',[720,720,720],350,1060]]){
  btn(r,title,()=>{project.dress={pattern:[profile,profile.slice()],seams:[true,true],length,top,color:'#147f8e',rough:.75,gravity:9.8,stiff:.86};recloth();chosen='Roupa';ui()})
  }
  if(!d)return note('Escolha uma base e arraste os nós dos dois painéis. O topo é fixado na altura indicada.')
@@ -402,6 +414,12 @@ function fashion(){
  for(let i of [0,1])field(right,'Costura '+(i?'direita':'esquerda'),'checkbox',d.seams[i],v=>{d.seams[i]=v;change()})
  field(right,'Tecido','color',d.color,v=>{d.color=v;parts.Roupa.material.color.set(v);draw()})
  range('Rugosidade',0,1,d.rough,v=>parts.Roupa.material.roughness=d.rough=v,right,.01)
+ btn(row(),'Aplicar estampa',()=>pick('image/png,image/jpeg,image/webp',async f=>{let url=await dataURL(f);await loadImage(url);d.print=url;d.color='#ffffff';recloth();ui()}))
+ if(d.print){
+ range('Repetições',1,16,d.repeat||1,v=>{d.repeat=v;parts.Roupa.material.map.repeat.setScalar(v)})
+ range('Giro da estampa',-180,180,d.angle||0,v=>{d.angle=v;parts.Roupa.material.map.rotation=v*Math.PI/180})
+ btn(row(),'Remover estampa',()=>{delete d.print;recloth();ui()})
+ }
  h('Intercâmbio · painel atual')
  r=row();for(let ext of ['svg','dxf'])btn(r,ext.toUpperCase(),()=>download('Painel.'+ext,cutFile(d,ext==='svg')))
  btn(row(),'Importar SVG ou DXF',()=>pick('.svg,.dxf',async f=>{let z=importPattern(await f.text(),/svg$/i.test(f.name));d.pattern[panel]=z.pattern;d.length=z.l;change();ui()}))
@@ -422,7 +440,7 @@ function simulate(){
  if(!sim||!cloth)return
  let d=project.dress,p=project.p,s=p.altura/175
  try{
- cloth.step(d.gravity,.224*s*Math.max(p.quadril/100,p.volume/100),.158*s*Math.max(1,p.volume/100))
+ cloth.step(d.gravity,.242*s*Math.max(p.quadril/100,p.volume/100),.181*s*Math.max(1,p.volume/100),joints[1].userData.rest.y)
  d.baked=Array.from(cloth.g.attributes.position.array)
  status('Tecido · '+(++steps)+' / 240 passos')
  if(steps>=240)sim=false
@@ -455,7 +473,7 @@ function rigBody(){
  if(y>knee+1)add(1,id,(.5-y)/1.7)
  else if(y>foot+1)add(id,id+1,(knee+.7-y)/1.4)
  else add(id+1,id+2,(foot+.5-y))
- }else if(Math.abs(x)>1.6&&y<5.65){
+ }else if(Math.abs(x)>(y<2.8?2.85:1.6)&&y<5.65){
  let r=Math.abs(x)/(p.ombros/100),dist=Math.hypot(r-1.8,5-y,z-.1)
  if(r<2.55&&y>3.3)add(3,id+3,(r-1.62)/.86)
  else if(dist<3.2)add(id+3,id+4,(dist-2.1)/1.1)
@@ -471,10 +489,11 @@ function rigBody(){
  helper=new T.SkeletonHelper(skin);helper.material.depthTest=false;helper.renderOrder=4;helper.visible=skeletonShown;scene.add(helper)
 }
 function angle(i,t,name){
+ if(i<6)return 0
  let u=Math.sin(t*Math.PI*2)*(i>=12?-1:1),k=(i-6)%6
  if(name==='Atacar')return i===9?-1.25*(1-Math.cos(t*Math.PI*2)):i===10?-.45:0
  if(name==='Respirar')return k===3?.05*u:0
- let power=name==='Correr'?.68:.37
+ let power=name==='Correr'?.55:.29
  return k===0?power*u:k===1?power*Math.max(0,-u)*1.4:k===3?-power*u:k===4?-power*(.6+.5*u):0
 }
 function pose(t){
@@ -511,7 +530,7 @@ function motion(){
  range('Tempo · s',0,1,clock,v=>{playing=false;pose(v)},right,.001).id='timeline'
  field(right,'Repetir','checkbox',loop,v=>loop=v)
  if(parts.Roupa)btn(row(),project.dress.bound?'Desvincular roupa':'Transferir pesos à roupa',()=>{sim=false;if(project.dress.bound){project.dress.bound=false;recloth()}else bindDress();ui()})
- note('Pesos experimentais pelo vértice mais próximo. Acessórios estáticos. Confira ombros, joelhos e dobras.')
+ note('Pesos experimentais pelo vértice mais próximo e interpolação nas coxas. Acessórios estáticos. Confira ombros, joelhos e dobras.')
 }function bindDress(){
  let o=parts.Roupa
  if(!o||o.isSkinnedMesh)return
@@ -523,7 +542,13 @@ function motion(){
  let d=(b[j]-x)**2+dy*dy+(b[j+2]-z)**2
  if(d<min){nearest=j/3;min=d}
  }
- for(let k=0;k<4;k++){
+ if(y>=joints[1].userData.rest.y+.06&&y<joints[2].userData.rest.y+.13){
+ indices.push(1,2,0,0);weights.push(.7,.3,0,0)
+ }else if(y<joints[1].userData.rest.y+.06&&y>joints[7].userData.rest.y-.08){
+ let leg=T.MathUtils.smoothstep(joints[1].userData.rest.y-y,-.04,.19)
+ let side=T.MathUtils.smoothstep(x,-.12,.12)
+ indices.push(1,6,12,0);weights.push(1-leg,leg*(1-side),leg*side,0)
+ }else for(let k=0;k<4;k++){
  indices.push(src.skinIndex.array[4*nearest+k]);weights.push(src.skinWeight.array[4*nearest+k])
  }
  }
@@ -600,13 +625,16 @@ async function check(){
  assert([p.y,atlas.width-p.y].some(y=>x.getImageData(p.x,y,1,1).data[2]===255),'Pixel GLB')
  report.push(validate(o));send('forge',saved);send('glb',(await dataURL(new Blob([b]))).split(',')[1])
  ui('Criar');await wait(400)
- let img=await loadImage(canvas.toDataURL()),url=await relief(img)
+ let img=await loadImage(canvas.toDataURL())
+ let abort=depth(img);cancelDepth.abort()
+ try{await abort}catch(e){assert(e.message.includes('cancelada'),'Cancelamento')}
+ let url=await relief(img)
  await addItem('Relevo',url,'glb')
  let a=parts[chosen];report.push({seconds,depth:validate(a)})
  send('ai',url.split(',')[1]);skin.visible=parts.Olhos.visible=false;frame(0,1,a);await shot('depth')
  put(chosen);project.items.pop();skin.visible=parts.Olhos.visible=true;chosen='Corpo';frame()
 ui('Moda');right.querySelector('button').click()
- let d=project.dress;d.pattern[0][1]=735;recloth()
+ let d=project.dress;d.pattern[0][1]=735;let fabric=document.createElement('canvas');fabric.width=fabric.height=64;let q=fabric.getContext('2d');q.fillStyle='#ffffff';q.fillRect(0,0,64,64);q.fillStyle='#b9b9b9';q.fillRect(0,6,64,4);q.fillRect(0,12,64,2);d.print=fabric.toDataURL();d.repeat=4;recloth();await wait(200)
  for(let svg of [true,false])assert(importPattern(cutFile(d,svg),svg).pattern[1]===735,'Molde '+(svg?'SVG':'DXF'))
  report.push(validate(parts.Roupa))
  let orig=cloth.g.attributes.position.getY(504);steps=0;sim=true;for(let i=0;i<70;i++)simulate();sim=false
@@ -620,9 +648,9 @@ await addItem('Mochila','data:;base64,AA==','box')
  skin.updateMatrixWorld(true)
  let before=Array.from({length:1000},(_,i)=>skin.getVertexPosition(i*12,new V()))
  bindDress()
- let skirt=parts.Roupa,basePoint=skirt.getVertexPosition(1302,new V())
- pose(.25)
- assert(basePoint.distanceTo(skirt.getVertexPosition(1302,new V()))>.005,'Peso no tecido')
+ let skirt=parts.Roupa,basePoint=skirt.getVertexPosition(1318,new V())
+ pose(.25);assert(joints[0].rotation.x===0,'Raiz fixa')
+ assert(basePoint.distanceTo(skirt.getVertexPosition(1318,new V()))>.005,'Peso no tecido')
  let dressRead=await parse(await binary(skirt));assert(validate(dressRead).skins===1,'Rig independente da roupa')
  before.forEach((p,i)=>max=Math.max(max,p.distanceTo(skin.getVertexPosition(i*12,v))))
  assert(max>.04,'Deformação por ossos');report.push({max})
@@ -633,7 +661,9 @@ await addItem('Mochila','data:;base64,AA==','box')
  report.push(validate(read.scene));send(k,(await dataURL(new Blob([out]))).split(',')[1])
  }
  let lod=optimize(.012);let lodRead=await parse(await binary(lod));report.push({lod:validate(lodRead)})
- let full=save();await load(full);assert(!!parts.Roupa&&project.items.length===1,'Projeto completo');send('forge',full)
+ let full=save();await load(full);await wait(200);assert(!!parts.Roupa&&project.items.length===1,'Projeto completo');send('forge',full)
+ let disk=await new Promise(resolve=>{chrome.webview.addEventListener('message',e=>resolve(e.data),{once:true});send('read','atlas')})
+ await load(disk);assert(save().length>1000&&!!parts.Roupa.isSkinnedMesh&&project.items.length===1&&layers.length===2,'Reabertura do disco')
  try{await load('{}');throw Error('aceitou inválido')}catch(e){assert(e.message.includes('inválido')&&!e.message.includes('aceitou'),'Rejeita arquivo inválido')}
  send('done',JSON.stringify(report))
 }

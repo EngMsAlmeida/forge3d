@@ -1,0 +1,2 @@
+# Pesos
+[Depth Anything V2 Small ONNX quantizado](https://huggingface.co/onnx-community/depth-anything-v2-small) indica Apache 2.0. O [projeto de origem](https://github.com/DepthAnything/Depth-Anything-V2) diferencia o Small de outras versões. Incluído sem modificação local em app/depth.onnx. Texto em docs/Apache-2.0.txt. Não extrapole a licença para pesos maiores. Verifique direitos das entradas e uso das saídas separadamente.

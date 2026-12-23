@@ -23,14 +23,48 @@ class Host:Form {
  var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),test?"Forge3DTest":"Forge3D"));
  await view.EnsureCoreWebView2Async(env);
  var w=view.CoreWebView2;
+ var timer=new Timer{Interval=500};
+ if(test){
+ var log="tests/ram.csv";
+ File.WriteAllText(log,"time,sumWorkingSetMiB\n");
+ timer.Tick+=(s,a)=>{
+ try{
+ long bytes=System.Diagnostics.Process.GetCurrentProcess().WorkingSet64;
+ foreach(var info in env.GetProcessInfos()){
+ try{using(var p=System.Diagnostics.Process.GetProcessById(info.ProcessId))bytes+=p.WorkingSet64;}catch(ArgumentException){}
+ }
+ File.AppendAllText(log,DateTime.Now.ToString("HH:mm:ss.fff")+","+bytes/1048576+"\n");
+ }catch(Exception ex){timer.Stop();File.AppendAllText(log,ex.Message);}
+ };
+ timer.Start();FormClosed+=(s,a)=>timer.Dispose();
+ }
  w.SetVirtualHostNameToFolderMapping("forge.local",Path.GetFullPath("app"),CoreWebView2HostResourceAccessKind.DenyCors);
  w.NavigationStarting+=(s,a)=>{if(!a.Uri.StartsWith(origin))a.Cancel=true;};
  w.NewWindowRequested+=(s,a)=>a.Handled=true;
  w.WebMessageReceived+=async(s,a)=>{
- if(!test||!a.Source.StartsWith(origin))return;
+ if(!a.Source.StartsWith(origin))return;
+ if(!test){
+ try{
+ var request=a.TryGetWebMessageAsString().Split(new[]{'|'},3);
+ if(request.Length!=3||request[0]!="save")return;
+ var name=Path.GetFileName(request[1]);
+ var ext=Path.GetExtension(name);
+ if(Array.IndexOf(new[]{".forge",".glb",".gltf",".obj",".svg",".dxf",".png"},ext)<0)return;
+ await System.Threading.Tasks.Task.Yield(); using(var d=new SaveFileDialog{FileName=name,Filter="FORGE 3D (*"+ext+")|*"+ext,DefaultExt=ext.Substring(1)}){
+ if(d.ShowDialog(this)!=DialogResult.OK)return;
+ var bytes=Convert.FromBase64String(request[2]);
+ string temp=d.FileName+"."+Guid.NewGuid().ToString("N")+".tmp";
+ File.WriteAllBytes(temp,bytes);
+ if(File.Exists(d.FileName))File.Replace(temp,d.FileName,null);else File.Move(temp,d.FileName);
+ w.PostWebMessageAsString("Salvo em "+d.FileName);
+ }
+ }catch(Exception ex){MessageBox.Show("Falha ao salvar. "+ex.Message);}
+ return;
+ }
  try{
  var v=a.TryGetWebMessageAsString().Split(new[]{'|'},2);
  switch(v[0]){
+ case "read":w.PostWebMessageAsString(File.ReadAllText("examples/Atlas.forge"));break;
  case "shot":
  if(v[1]=="rig"||v[1]=="body"||v[1]=="paint"||v[1]=="cloth"||v[1]=="depth")
  using(var f=File.Create("tests/"+v[1]+".png"))await w.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,f);
@@ -46,4 +80,5 @@ class Host:Form {
  }catch(Exception ex){if(test)File.WriteAllText("tests/error.txt",ex.ToString());else MessageBox.Show("Confira o WebView2 e a pasta app.\n"+ex.Message);Close();}
  }
 }
+
 

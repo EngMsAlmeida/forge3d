@@ -3,3 +3,6 @@ w.zip
 node_modules/
 *.tmp
 tests/error.txt
+
+release/
+tests/mini.png

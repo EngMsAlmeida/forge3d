@@ -1,0 +1,16 @@
+# Testes Windows · 0.1
+O executável da raiz foi aberto no Windows em modo normal, janela FORGE 3D | Character Studio respondendo após 5 s. A suíte --test abriu o mesmo binário com perfil separado e gerou capturas WebView2, examples e tests/results.txt. Os testes chamam funções reais dentro da janela. Não automatizam toda a interação por mouse ou as caixas de diálogo nativas.
+
+| Caso | Evidência e alcance |
+| --- | --- |
+| A | Alteração de ombros detectada nos vértices. Projeto completo gravado, lido do disco e reconstruído. GLB reimportado. |
+| B | Interseção UV, pincel, nova camada, decalque PNG, metalizado e conferência de pixel após reimportar o GLB. |
+| C | Inferência real em render próprio, 3,442 s na rodada final, 45.000 triângulos. Confirmada apenas a superfície frontal. |
+| D | Dois painéis, larguras editadas, SVG/DXF de ida e volta, costuras laterais ativas, estampa, simulação e roupa reaberta. Ponto Y passou de 0,726923 para 0,718165 m em 70 passos. Sem curvas livres. |
+| E | Acessório simples, corpo e roupa com deformação medida. GLB de 32.624 triângulos, 2 mapas e 2 skins com 4 clipes. Raiz fixa. Interpenetração possível em poses extremas. |
+| F | GLBs de corpo 26.756 triângulos, roupa 2.496 e acessório 12. Reimportados separadamente. Redução corporal a 13.239 com célula de 12 mm. Sem certificação em engine. |
+| G | Caminho acentuado com espaços, rejeição de projeto inválido e cancelamento da inferência. Faltam testes deliberados de OOM, dependências ausentes, queda durante gravação, recuperação após falha e falhas forçadas dos motores. |
+
+Amostras em tests/ram.csv somam working sets do host e processos WebView2, incluindo possíveis páginas compartilhadas. Máximo observado de 1160 MiB durante a suíte. tests/vram.csv registrou 0 MiB de uso global da NVIDIA nas amostras finais. Não mede memória compartilhada da GPU integrada nem permite atribuir consumo por processo. Inferência em CPU.
+
+Capturas em tests/body.png, paint.png, depth.png, cloth.png e rig.png. A prova inicial indicou alongamento excessivo do tecido. Foram adicionados limites de distância. Revisão visual posterior encontrou influência do braço no quadril e movimento da raiz. Ambos foram corrigidos na pose testada. A contagem de faces degeneradas usa área geométrica e não atesta ausência de interseções.
