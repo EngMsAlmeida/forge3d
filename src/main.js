@@ -153,11 +153,129 @@ function render(now){
  renderer.render(scene,camera)
 }
 requestAnimationFrame(render)
-function create(){}function paint(){}function fashion(){}function equipment(){}function motion(){}function rigBody(){}function recloth(){}function tick(){}function clips(){return []}function uvView(){}function undo(){}function decodeItem(){}function install(){}
+let brush={color:'#ea6426',size:22,opacity:100,hard:70,flow:85,angle:0,tool:'Pincel'},drawing=false,last=null,showUV=true
+function backup(stack=history){let c=layers[active].c;stack.push({active,pixels:c.getContext('2d').getImageData(0,0,c.width,c.height)});if(stack.length>Math.min(24,Math.max(1,Math.floor(64e6/(c.width*c.width*4)))))stack.shift()}
+function undo(reverse=false){let s=(reverse?redo:history).pop();if(!s)return;active=s.active;backup(reverse?history:redo);layers[active].c.getContext('2d').putImageData(s.pixels,0,0);mix();ui()}
+function mutate(f){history=[];redo=[];f();mix();ui()}
+function uvView(){
+ let c=$('#uv');if(!c||!skin)return
+ let x=c.getContext('2d'),w=c.width;x.drawImage(atlas,0,0,w,w)
+ if(!showUV)return
+ let g=skin.geometry,u=g.attributes.uv
+ x.beginPath()
+ g.index.array.forEach((i,k)=>x[k%3?'lineTo':'moveTo'](u.getX(i)*w,(1-u.getY(i))*w))
+ x.strokeStyle='#0e162358';x.lineWidth=.42;x.stroke()
+}
+function paint(){
+ h('Superfície · UV')
+ let c=el(right,'canvas');c.width=c.height=600;c.id='uv';c.onpointerdown=e=>start(e,c);c.onpointermove=e=>move(e,c)
+ uvView()
+ let r=row();btn(r,showUV?'Ocultar UV':'Ver UV',()=>{showUV=!showUV;ui()})
+ btn(r,'PNG',()=>atlas.toBlob(b=>download('Pele.png',b)))
+ field(right,'Cor de base','color',project.base,v=>{project.base=v;mix()})
+ r=row();select(r,['Pincel','Borracha','Conta-gotas','Decalque'],brush.tool,v=>{brush.tool=v;ui()})
+ field(r,'','color',brush.color,v=>brush.color=v)
+ range('Diâmetro · px',1,brush.tool==='Decalque'?atlas.width:240,brush.size,v=>brush.size=v)
+ range('Opacidade',1,100,brush.opacity,v=>brush.opacity=v)
+ if(brush.tool==='Decalque'){
+ range('Rotação · graus',-180,180,brush.angle,v=>brush.angle=v)
+ note(stamp?'Clique para aplicar a imagem.':'Importe uma imagem para usar como decalque.')
+ }else{
+ range('Dureza',0,100,brush.hard,v=>brush.hard=v)
+ range('Fluxo',1,100,brush.flow,v=>brush.flow=v)
+ }
+ btn(row(),'Importar decalque',()=>pick('image/png,image/webp,image/jpeg',async f=>{stamp=await loadImage(await dataURL(f));brush.tool='Decalque';brush.size=128;ui()}))
+ r=row();btn(r,'Desfazer',()=>undo());btn(r,'Refazer',()=>undo(true))
+ h('Camadas')
+ layers.forEach((l,i)=>{
+ let a=el(right,'div','','item')
+ field(a,'','checkbox',l.on,v=>{l.on=v;mix()});btn(a,l.name,()=>{active=i;ui()},active===i?'active':'')
+ })
+ let l=layers[active];r=row()
+ btn(r,'Nova',()=>mutate(()=>active=layers.push(layer('Arte '+(layers.length+1)))-1))
+ btn(r,'Copiar',()=>mutate(()=>{let n=layer(l.name+' +');n.c.getContext('2d').drawImage(l.c,0,0);active=layers.push(n)-1}))
+ if(layers.length>1)btn(r,'Excluir',()=>mutate(()=>{layers.splice(active,1);active=0}))
+ field(right,'Nome','text',l.name,v=>l.name=v).onchange=()=>ui()
+ range('Opacidade da camada',0,100,l.alpha,v=>{l.alpha=v;mix()})
+ r=row();let blends={'Normal':'source-over','Multiplicar':'multiply','Tela':'screen','Sobrepor':'overlay'}
+ select(r,Object.keys(blends),Object.keys(blends).find(k=>blends[k]===l.blend),v=>{l.blend=blends[v];mix()})
+ btn(r,'Ao topo',()=>mutate(()=>{layers.splice(active,1);active=layers.push(l)-1}))
+ btn(row(),'Preencher camada',()=>{backup();redo=[];let x=l.c.getContext('2d');x.fillStyle=brush.color;x.fillRect(0,0,atlas.width,atlas.height);mix()})
+ h('Material corporal')
+ range('Rugosidade',0,1,project.rough,v=>{project.rough=v;mix()},right,.01)
+ range('Metalizado',0,1,project.metal,v=>{project.metal=v;mix()},right,.01)
+ h('Resolução')
+ select(row(),[512,1024,2048,4096],project.resolution,v=>{
+ if(!confirm('Reamostrar camadas e limpar histórico de pincel?'))return ui()
+ mutate(()=>{atlas.width=atlas.height=project.resolution=+v;layers.forEach(l=>{let n=layer('').c;n.getContext('2d').drawImage(l.c,0,0,+v,+v);l.c=n});tex.dispose()})})
+}
+let ray=new T.Raycaster()
+function point(e,c){
+ let b=c.getBoundingClientRect(),u=(e.clientX-b.left)/b.width,v=(e.clientY-b.top)/b.height
+ if(c===canvas){
+ ray.setFromCamera({x:u*2-1,y:1-2*v},camera)
+ if(!skin.visible)return
+ let hit=ray.intersectObject(skin,false)[0];if(!hit)return
+ u=hit.uv.x;v=1-hit.uv.y
+ }
+ return new T.Vector2(u*atlas.width,v*atlas.height)
+}
+function dab(p){
+ let x=layers[active].c.getContext('2d'),r=brush.size/2
+ x.save();x.translate(p.x,p.y);x.globalAlpha=brush.opacity/100
+ if(brush.tool==='Decalque'){if(stamp){x.rotate(brush.angle*Math.PI/180);let h=r*stamp.height/stamp.width;x.drawImage(stamp,-r,-h,r*2,h*2)}}
+ else{
+ x.globalAlpha*=brush.flow/100
+ if(brush.tool==='Borracha')x.globalCompositeOperation='destination-out'
+ let g=x.createRadialGradient(0,0,r*brush.hard*.00999,0,0,r)
+ g.addColorStop(0,brush.color);g.addColorStop(1,brush.color+'00');x.fillStyle=g;x.fillRect(-r,-r,2*r,2*r)
+ }
+ x.restore()
+}
+function start(e,c){
+ if(e.button!==0||e.altKey)return
+ let p=point(e,c)
+ if(workspace!=='Textura'){
+ if(c===canvas){let m=ray.intersectObject(root,true).find(i=>i.object.isMesh&&i.object.visible)?.object;while(m&&m.parent!==root)m=m.parent;if(m?.visible){chosen=m.name;tree()}}return
+ }
+ if(!p)return
+ e.stopImmediatePropagation()
+ if(brush.tool==='Conta-gotas'){brush.color='#'+[...ctx.getImageData(p.x,p.y,1,1).data].slice(0,3).map(v=>v.toString(16).padStart(2,'0')).join('');ui();return}
+ if(!layers[active].on)return status('Ative a camada antes de pintar')
+ if(brush.tool==='Decalque'&&!stamp)return status('Importe o decalque')
+ backup();redo=[];last=p;dab(p);mix()
+ if(brush.tool!=='Decalque'){drawing=c;c.setPointerCapture(e.pointerId)}
+}
+function move(e,c){
+ if(drawing!==c)return
+ let p=point(e,c);if(!p){last=null;return}
+ let d=last?.distanceTo(p)||0,n=d>atlas.width*.08?1:Math.max(1,Math.ceil(d/Math.max(1,brush.size*.18)))
+ for(let i=1;i<=n;i++)dab((last||p).clone().lerp(p,i/n))
+ last=p;mix()
+}
+canvas.addEventListener('pointerdown',e=>start(e,canvas),true)
+canvas.onpointermove=e=>move(e,canvas)
+window.onpointerup=window.onpointercancel=()=>drawing=false
+function create(){note('Indisponível')}function equipment(){create()}function decodeItem(){}function install(){}function fashion(){note('Indisponível')}function recloth(){}function motion(){note('Indisponível')}function rigBody(){}function clips(){return []}function tick(){}
 async function check(){
- await wait(900);send('shot','body');await wait(450)
- project.p.ombros=120;makeBody()
- let saved=save();await load(saved);if(project.p.ombros!==120)throw Error('persistência')
- let b=await binary(root);send('done',JSON.stringify(validate(await parse(b))))
+ let report=[],shot=async k=>{await wait(550);send('shot',k);await wait(400)},assert=(b,t)=>{if(!b)throw Error(t);report.push(t)}
+ await shot('body')
+ let old=skin.geometry.attributes.position.array
+ project.p.ombros=118;makeBody()
+ assert(old.some((v,i)=>Math.abs(v-skin.geometry.attributes.position.array[i])>.001),'Deformação')
+ ui('Textura');await wait(350)
+ let box=canvas.getBoundingClientRect(),e={clientX:box.left+box.width*.5,clientY:box.top+box.height*.39},p=point(e,canvas)
+ assert(!!p,'Raycast UV')
+ layers.push(layer('Símbolo'));active=1;brush.size=50;dab(p);mix()
+ let c=document.createElement('canvas');c.width=c.height=64;let x=c.getContext('2d');x.fillStyle='white';x.fillRect(20,6,24,52);x.fillRect(6,20,52,24)
+ stamp=await loadImage(c.toDataURL());brush.tool='Decalque';brush.size=31;dab(p);project.metal=.31;mix()
+ let saved=save();await load(saved);ui('Textura')
+ assert(layers.length===2&&ctx.getImageData(p.x,p.y,1,1).data[2]===255&&mat.metalness===.31,'Camadas e decalque');await shot('paint')
+ let b=await binary(root),o=await parse(b),image=o.getObjectByName('Corpo').material.map.image
+ c.width=c.height=atlas.width;x.drawImage(image,0,0)
+ assert([p.y,atlas.width-p.y].some(y=>x.getImageData(p.x,y,1,1).data[2]===255),'Pixel GLB')
+ report.push(validate(o));send('forge',saved);send('glb',(await dataURL(new Blob([b]))).split(',')[1])
+ 
+ send('done',JSON.stringify(report))
 }
 load(JSON.stringify(fresh())).then(()=>test&&check()).catch(fail)

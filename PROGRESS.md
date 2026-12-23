@@ -3,3 +3,4 @@ Windows x64, i5-13450HX, 15,69 GiB utilizáveis (4,21 livres), RTX 3050 Laptop 6
 Janela WinForms x64 e WebView2, Three.js local, HM08 CC0 e ONNX WASM em CPU. Sem servidor.
 Fase 1 aprovada em tests/proof.txt. GLB HM08, mudança de ombros, pixel, tecido com gravidade e inferência ONNX em figura sintética. O alongamento do tecido exigiu limites adicionais.
 Fase 2 · Abertura, viewport e ciclo em memória de parâmetros e GLB com olhos aprovados. Abas adicionais em desenvolvimento.
+Fase 3 · Pintura UV, camadas e GLB com decalque
