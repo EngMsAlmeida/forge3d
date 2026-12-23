@@ -11,3 +11,7 @@ src/pose-worker.js inicializa o modelo MediaPipe em um Worker por chamada. src/f
 ## Versão 0.3
 
 src/layers.js cria volumes, agrupa a geometria por camada com cores por vértice e aplica pesos segmentares no esqueleto existente. Órgãos e olhos têm seus transformes de repouso incorporados antes da vinculação. A superfície subcutânea herda UV e pesos. O contorno externo considera gordura, músculos, espessura da pele e estrutura óssea. O ajuste do tecido usa seções da pele amostradas a intervalos de 20 mm e 32 direções de suporte. O solver usa o mesmo limite a cada passo. Na exportação parcial, o programa cria uma hierarquia independente de ossos quando a pele não estiver incluída.
+
+## Versão 0.4
+
+src/envelope.js indexa triângulos em células da projeção XY e calcula extremos ao longo de Z. src/organs.js ajusta cada ponto antes do vínculo e reserva espaço para a expansão pulmonar. src/physiology.js gera alvos de deformação relativos e curvas de animação. src/game-state.mjs é independente do renderizador. O projeto preserva o campo life e mantém os primeiros oito índices dos órgãos para ler projetos existentes.

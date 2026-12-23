@@ -14,3 +14,7 @@ O ajuste automático por IA agora existe sobre uma base compartilhada. Não há 
 ## Versão 0.3
 
 No modo de camadas os órgãos acompanham os segmentos do rig. O modo básico da versão anterior preserva os órgãos estáticos. A anatomia é aproximada, sem reconstrução interna por imagem. Volumes internos podem se sobrepor entre si ou atravessar a superfície, especialmente nas proporções extremas. As vistas de inspeção usam o modo Material. O contorno da roupa foi avaliado em repouso, sem validação de colisão contínua em movimento.
+
+## Versão 0.4
+
+Há contração muscular por deformação geométrica e uma simulação simplificada de recursos. A cobertura dos trinta grupos é parcial e os dados não têm validade clínica. Os testes de contenção verificam a profundidade da pele, sem resolver colisões entre componentes. Uma estrutura visível por transparência não implica que esteja fora da pele. Não há integração certificada com motores externos.

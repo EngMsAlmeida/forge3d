@@ -1,0 +1,6 @@
+Neutro 100 {"total":39335,"outside":0,"marginMM":10.5,"errors":{},"kidneyRays":180}
+Neutro 140 {"total":39335,"outside":0,"marginMM":10.4,"errors":{},"kidneyRays":180}
+Feminino 100 {"total":39335,"outside":0,"marginMM":11,"errors":{},"kidneyRays":180}
+Feminino 140 {"total":39335,"outside":0,"marginMM":10.4,"errors":{},"kidneyRays":180}
+Masculino 100 {"total":39335,"outside":0,"marginMM":10.7,"errors":{},"kidneyRays":180}
+Masculino 140 {"total":39335,"outside":0,"marginMM":10.4,"errors":{},"kidneyRays":180}

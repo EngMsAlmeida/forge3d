@@ -1,7 +1,8 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {deform,V} from './core'
-import {organs} from './organs'
+import {organs,catalog} from './organs'
+import {contract,organMotion} from './physiology'
 
 export const anatomical=['Ossos','Músculos','Gordura','Órgãos']
 export const composition={
@@ -22,7 +23,7 @@ export function readSettings(profile,data){
 
 // Segment volumes use the same rest coordinates and bone indices as the editable skin.
 function geometryBatch(skeleton){
- let list=[]
+ let list=[],size=0,segments=[]
  function add(g,index,color){
   let count=g.attributes.position.count,ids=new Uint16Array(count*4),weights=new Float32Array(count*4)
   let rgb=new Float32Array(count*3),tone=new T.Color(color)
@@ -31,26 +32,30 @@ function geometryBatch(skeleton){
   }
   g.setAttribute('color',new T.BufferAttribute(rgb,3))
   g.setAttribute('skinIndex',new T.BufferAttribute(ids,4));g.setAttribute('skinWeight',new T.BufferAttribute(weights,4))
-  list.push(g)
+  if(g.userData.fiber)segments.push({...g.userData.fiber,start:size,end:size+count})
+  size+=count;list.push(g)
  }
  function finish(){
   let mesh=new T.SkinnedMesh(mergeGeometries(list),new T.MeshStandardMaterial({roughness:.66,vertexColors:true}))
   mesh.bind(skeleton,new T.Matrix4())
+  if(segments.length)contract(mesh,segments)
   for(let g of list)g.dispose()
   return mesh
  }
  return {add,finish}
 }
-export function linkedOrgans(p,d,skeleton){
- let source=organs(p,d),result=new T.Group()
+export function linkedOrgans(p,d,skeleton,shell){
+ let source=organs(p,d,shell),result=new T.Group()
  source.updateMatrixWorld(true)
  source.children.forEach((group,i)=>{
   let b=geometryBatch(skeleton)
   for(let m of group.children){
-   b.add(m.geometry.applyMatrix4(m.matrixWorld),[5,3,3,2,2,2,1,1][i],m.material.color)
+   b.add(m.geometry.applyMatrix4(m.matrixWorld),catalog[i][3],m.material.color)
    m.material.dispose()
   }
-  let o=b.finish();o.name=group.name;o.visible=group.visible;result.add(o)
+  let o=b.finish();o.name=group.name;o.visible=group.visible;o.userData={...group.userData}
+  organMotion(o,catalog[i][0],p.altura/1665.89)
+  result.add(o)
  })
  return result
 }
@@ -85,6 +90,8 @@ export function structures(p,state,skin){
    pos.setXYZ(k,pos.getX(k)*r*unit*f,pos.getY(k)*delta.length()*.52,pos.getZ(k)*r*unit*f*depth)
   }
   g.computeVertexNormals()
+  let key={6:'legR',7:'legR',9:'armR',10:'armR',12:'legL',13:'legL',15:'armL',16:'armL'}[id]
+  if(!os&&key)g.userData.fiber={key,axis:delta.clone().normalize(),mid,half:delta.length()*.52}
   g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new V(0,1,0),delta.normalize()))
   g.translate(...mid.toArray());batch.add(g,id,color)
  }

@@ -1,3 +1,12 @@
+# 0.4 · Vida e anatomia interna
+
+- Ajuste da posição dos rins e contenção baseada na superfície de cada corpo.
+- Catálogo ampliado de oito para trinta grupos com filtro por sistema e visibilidade editável.
+- Contração muscular, batimento, expansão pulmonar e ondas digestivas por deformação de vértices.
+- Estado de jogo persistente, exportação JSON e módulo JavaScript independente.
+- Compatibilidade com projetos anteriores e novo exemplo Vida.forge.
+
+[Guia da versão 0.4](VIDA.md). Os sistemas são simplificações artísticas para jogos.
 # 0.3 · Anatomia por camadas
 
 Abra examples/Camadas.forge e selecione Anatomia. Para começar do zero, marque Anatomia por camadas no mesmo painel.

@@ -1,0 +1,6 @@
+Neutro 100 {"total":28578,"outside":2196,"marginMM":null,"errors":{"Encéfalo":50,"Pulmões":678,"Fígado":244,"Estômago":190,"Rins":902,"Bexiga":132}}
+Neutro 140 {"total":28578,"outside":10461,"marginMM":null,"errors":{"Encéfalo":6774,"Pulmões":1654,"Fígado":371,"Estômago":354,"Rins":1043,"Intestinos":57,"Bexiga":208}}
+Feminino 100 {"total":28578,"outside":2330,"marginMM":null,"errors":{"Encéfalo":50,"Pulmões":763,"Fígado":256,"Estômago":202,"Rins":927,"Bexiga":132}}
+Feminino 140 {"total":28578,"outside":10708,"marginMM":null,"errors":{"Encéfalo":6810,"Pulmões":1753,"Fígado":405,"Estômago":361,"Rins":1079,"Intestinos":89,"Bexiga":211}}
+Masculino 100 {"total":28578,"outside":1925,"marginMM":null,"errors":{"Encéfalo":50,"Pulmões":462,"Fígado":228,"Estômago":167,"Rins":886,"Bexiga":132}}
+Masculino 140 {"total":28578,"outside":9972,"marginMM":null,"errors":{"Encéfalo":6724,"Pulmões":1337,"Fígado":333,"Estômago":316,"Rins":1020,"Intestinos":41,"Bexiga":201}}

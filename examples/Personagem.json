@@ -1,0 +1,688 @@
+{
+  "schema": "forge.life.v1",
+  "units": "m",
+  "up": "Y",
+  "profile": "Feminino",
+  "state": {
+    "effort": 0.15,
+    "power": 0.85,
+    "pulse": 165.01545577905543,
+    "breaths": 36.93998258705756,
+    "energy": 0.7185599999999729,
+    "oxygen": 0.7633546323033595,
+    "water": 0.7729335132519993,
+    "food": 0.5289999999999957,
+    "waste": 0.14570729584449316,
+    "bladder": 0.2963751362828548,
+    "fatigue": 0.2651258957118278,
+    "beat": 0.6059639862303569,
+    "air": 0.9253375448775751,
+    "gut": 0.6500000000000007,
+    "manual": 1
+  },
+  "organs": [
+    {
+      "slot": 0,
+      "system": "Nervoso",
+      "id": "brain",
+      "name": "Encéfalo",
+      "visible": true,
+      "joint": "Head",
+      "restBounds": [
+        [
+          -0.0693323090672493,
+          1.6069968938827515,
+          -0.01588474214076996
+        ],
+        [
+          0.0693323090672493,
+          1.7232547998428345,
+          0.12365700304508209
+        ]
+      ],
+      "targets": []
+    },
+    {
+      "slot": 1,
+      "system": "Respiratório",
+      "id": "lungs",
+      "driver": "lungs",
+      "name": "Pulmões",
+      "visible": true,
+      "joint": "Chest",
+      "restBounds": [
+        [
+          -0.12455438822507858,
+          1.1737742354162037,
+          -0.0035039794602198526
+        ],
+        [
+          0.12455438822507858,
+          1.3908069191966206,
+          0.11261923937126994
+        ]
+      ],
+      "targets": [
+        "lungs"
+      ]
+    },
+    {
+      "slot": 2,
+      "system": "Circulatório",
+      "id": "heart",
+      "driver": "heart",
+      "name": "Coração",
+      "visible": true,
+      "joint": "Chest",
+      "restBounds": [
+        [
+          -0.04673505341634154,
+          1.1827015737071633,
+          0.047566771041601896
+        ],
+        [
+          0.06975588714703918,
+          1.3574986597523093,
+          0.1418527294881642
+        ]
+      ],
+      "targets": [
+        "heart"
+      ]
+    },
+    {
+      "slot": 3,
+      "system": "Digestório",
+      "id": "liver",
+      "name": "Fígado",
+      "visible": true,
+      "joint": "Spine",
+      "restBounds": [
+        [
+          -0.11857345700263977,
+          1.0801587104797363,
+          0.007599100470542908
+        ],
+        [
+          0.060913585126399994,
+          1.1767665147781372,
+          0.1331542283296585
+        ]
+      ],
+      "targets": []
+    },
+    {
+      "slot": 4,
+      "system": "Digestório",
+      "id": "stomach",
+      "driver": "stomach",
+      "name": "Estômago",
+      "visible": true,
+      "joint": "Spine",
+      "restBounds": [
+        [
+          -0.02675309730693698,
+          1.0248498753644526,
+          0.022073331754654646
+        ],
+        [
+          0.11880425689741969,
+          1.1699994965456426,
+          0.11920715542510152
+        ]
+      ],
+      "targets": [
+        "stomach"
+      ]
+    },
+    {
+      "slot": 5,
+      "system": "Urinário",
+      "id": "kidneys",
+      "driver": "kidneys",
+      "name": "Rins",
+      "visible": true,
+      "joint": "Spine",
+      "restBounds": [
+        [
+          -0.10536931455135345,
+          0.9958879856858402,
+          -0.008803371340036392
+        ],
+        [
+          0.10536931455135345,
+          1.115373134613037,
+          0.034961555153131485
+        ]
+      ],
+      "targets": [
+        "kidneys"
+      ]
+    },
+    {
+      "slot": 6,
+      "system": "Digestório",
+      "id": "small_bowel",
+      "driver": "small_bowel",
+      "name": "Intestino delgado",
+      "visible": true,
+      "joint": "Pelvis",
+      "restBounds": [
+        [
+          -0.0706026554107666,
+          0.9045215249061584,
+          0.04179836995899677
+        ],
+        [
+          0.0709448978304863,
+          1.0415581464767456,
+          0.10169676505029202
+        ]
+      ],
+      "targets": [
+        "small_bowel_0",
+        "small_bowel_1",
+        "small_bowel_2",
+        "small_bowel_3"
+      ]
+    },
+    {
+      "slot": 7,
+      "system": "Urinário",
+      "id": "bladder",
+      "driver": "bladder",
+      "name": "Bexiga",
+      "visible": true,
+      "joint": "Pelvis",
+      "restBounds": [
+        [
+          -0.04497811384499073,
+          0.8122752346098423,
+          0.025160147808492184
+        ],
+        [
+          0.04497811384499073,
+          0.8907190524041653,
+          0.09805560018867254
+        ]
+      ],
+      "targets": [
+        "bladder"
+      ]
+    },
+    {
+      "slot": 8,
+      "system": "Digestório",
+      "id": "colon",
+      "driver": "colon",
+      "name": "Intestino grosso",
+      "visible": true,
+      "joint": "Pelvis",
+      "restBounds": [
+        [
+          -0.1174185499548912,
+          0.8413739204406738,
+          -0.002675657859072089
+        ],
+        [
+          0.1146225780248642,
+          1.075120449066162,
+          0.11261243070475757
+        ]
+      ],
+      "targets": [
+        "colon_0",
+        "colon_1",
+        "colon_2",
+        "colon_3"
+      ]
+    },
+    {
+      "slot": 9,
+      "system": "Linfático",
+      "id": "spleen",
+      "name": "Baço",
+      "visible": true,
+      "joint": "Spine",
+      "restBounds": [
+        [
+          0.07642500847578049,
+          1.0861868858337402,
+          0.021564919501543045
+        ],
+        [
+          0.11605484783649445,
+          1.1697603464126587,
+          0.07485805451869965
+        ]
+      ],
+      "targets": []
+    },
+    {
+      "slot": 10,
+      "system": "Digestório",
+      "id": "pancreas",
+      "name": "Pâncreas",
+      "visible": true,
+      "joint": "Spine",
+      "restBounds": [
+        [
+          -0.0609358511865139,
+          1.0460354089736938,
+          0.024343175813555717
+        ],
+        [
+          0.08064522594213486,
+          1.0958865880966187,
+          0.05969627574086189
+        ]
+      ],
+      "targets": []
+    },
+    {
+      "slot": 11,
+      "system": "Digestório",
+      "id": "gallbladder",
+      "name": "Vesícula biliar",
+      "visible": true,
+      "joint": "Spine",
+      "restBounds": [
+        [
+          -0.09115433692932129,
+          1.0621751546859741,
+          0.07475224882364273
+        ],
+        [
+          -0.03078516200184822,
+          1.1050266027450562,
+          0.10752756148576736
+        ]
+      ],
+      "targets": []
+    },
+    {
+      "slot": 12,
+      "system": "Digestório",
+      "id": "esophagus",
+      "name": "Esôfago",
+      "visible": true,
+      "joint": "Chest",
+      "restBounds": [
+        [
+          -0.009845154359936714,
+          1.1257715225219727,
+          0.01996408775448799
+        ],
+        [
+          0.06539124250411987,
+          1.5116726160049438,
+          0.07075273990631104
+        ]
+      ],
+      "targets": []
+    },
+    {
+      "slot": 13,
+      "system": "Respiratório",
+      "id": "airway",
+      "name": "Laringe e traqueia",
+      "visible": true,
+      "joint": "Neck",
+      "restBounds": [
+        [
+          -0.016807831823825836,
+          1.353114366531372,
+          0.04112673178315163
+        ],
+        [
+          0.016807831823825836,
+          1.5084013938903809,
+          0.06985863298177719
+        ]
+      ],
+      "targets": []
+    },
+    {
+      "slot": 14,
+      "system": "Respiratório",
+      "id": "diaphragm",
+      "driver": "diaphragm",
+      "name": "Diafragma",
+      "visible": true,
+      "joint": "Chest",
+      "restBounds": [
+        [
+          -0.1154855340719223,
+          1.14902777178213,
+          0.005052131600677967
+        ],
+        [
+          0.1154855340719223,
+          1.1917990446090698,
+          0.11746999621391296
+        ]
+      ],
+      "targets": [
+        "diaphragm"
+      ]
+    },
+    {
+      "slot": 15,
+      "system": "Endócrino",
+      "id": "thyroid",
+      "name": "Tireoide",
+      "visible": true,
+      "joint": "Neck",
+      "restBounds": [
+        [
+          -0.022795945405960083,
+          1.4368255138397217,
+          0.0505715012550354
+        ],
+        [
+          0.022795945405960083,
+          1.4725261926651,
+          0.06141745671629906
+        ]
+      ],
+      "targets": []
+    },
+    {
+      "slot": 16,
+      "system": "Endócrino",
+      "id": "adrenals",
+      "name": "Suprarrenais",
+      "visible": true,
+      "joint": "Spine",
+      "restBounds": [
+        [
+          -0.08802247792482376,
+          1.0924577713012695,
+          0.00878540426492691
+        ],
+        [
+          0.08802247792482376,
+          1.1319748163223267,
+          0.02599920704960823
+        ]
+      ],
+      "targets": []
+    },
+    {
+      "slot": 17,
+      "system": "Urinário",
+      "id": "ureters",
+      "name": "Ureteres",
+      "visible": true,
+      "joint": "Spine",
+      "restBounds": [
+        [
+          -0.06452704221010208,
+          0.8589427471160889,
+          0.018283294513821602
+        ],
+        [
+          0.06455186754465103,
+          1.0632561445236206,
+          0.042544469237327576
+        ]
+      ],
+      "targets": []
+    },
+    {
+      "slot": 18,
+      "system": "Circulatório",
+      "id": "aorta",
+      "driver": "aorta",
+      "name": "Aorta e ramos",
+      "visible": true,
+      "joint": "Spine",
+      "restBounds": [
+        [
+          -0.08176615834236145,
+          0.8496007323265076,
+          0.0009025861509144306
+        ],
+        [
+          0.09912589937448502,
+          1.5032540559768677,
+          0.065362639259547
+        ]
+      ],
+      "targets": [
+        "aorta"
+      ]
+    },
+    {
+      "slot": 19,
+      "system": "Circulatório",
+      "id": "vena_cava",
+      "name": "Veias cavas e ramos",
+      "visible": true,
+      "joint": "Spine",
+      "restBounds": [
+        [
+          -0.09912589937448502,
+          0.8496007323265076,
+          0.0009025916224345565
+        ],
+        [
+          0.08176615834236145,
+          1.5032540559768677,
+          0.06294651329517365
+        ]
+      ],
+      "targets": []
+    },
+    {
+      "slot": 20,
+      "system": "Nervoso",
+      "id": "spinal_cord",
+      "name": "Medula espinhal",
+      "visible": true,
+      "joint": "Spine",
+      "restBounds": [
+        [
+          -0.005357496440410614,
+          0.9560292363166809,
+          -0.03586885333061218
+        ],
+        [
+          0.005357496440410614,
+          1.5635367631912231,
+          0.059529948979616165
+        ]
+      ],
+      "targets": []
+    },
+    {
+      "slot": 21,
+      "system": "Linfático",
+      "id": "thymus",
+      "name": "Timo",
+      "visible": true,
+      "joint": "Chest",
+      "restBounds": [
+        [
+          -0.022248821333050728,
+          1.3174402713775635,
+          0.08116069436073303
+        ],
+        [
+          0.022248821333050728,
+          1.3692076206207275,
+          0.09317432343959808
+        ]
+      ],
+      "targets": []
+    },
+    {
+      "slot": 22,
+      "system": "Endócrino",
+      "id": "pituitary",
+      "name": "Hipófise",
+      "visible": true,
+      "joint": "Head",
+      "restBounds": [
+        [
+          -0.00703827990218997,
+          1.601534366607666,
+          0.062269724905490875
+        ],
+        [
+          0.00703827990218997,
+          1.612459421157837,
+          0.07849055528640747
+        ]
+      ],
+      "targets": []
+    },
+    {
+      "slot": 23,
+      "system": "Digestório",
+      "id": "appendix",
+      "name": "Apêndice",
+      "visible": true,
+      "joint": "Pelvis",
+      "restBounds": [
+        [
+          -0.1150648221373558,
+          0.8881613612174988,
+          0.04922667518258095
+        ],
+        [
+          -0.09273636341094971,
+          0.931169331073761,
+          0.06905052810907364
+        ]
+      ],
+      "targets": []
+    },
+    {
+      "slot": 24,
+      "system": "Reprodutor",
+      "id": "uterus",
+      "name": "Útero e tubas",
+      "visible": true,
+      "joint": "Pelvis",
+      "restBounds": [
+        [
+          -0.06963828951120377,
+          0.839824378490448,
+          -0.003993619699031115
+        ],
+        [
+          0.06963828951120377,
+          0.9181908965110779,
+          0.03770922124385834
+        ]
+      ],
+      "targets": []
+    },
+    {
+      "slot": 25,
+      "system": "Reprodutor",
+      "id": "ovaries",
+      "name": "Ovários",
+      "visible": true,
+      "joint": "Pelvis",
+      "restBounds": [
+        [
+          -0.06494904309511185,
+          0.875441312789917,
+          0.012419959530234337
+        ],
+        [
+          0.06494904309511185,
+          0.8930788040161133,
+          0.02760099619626999
+        ]
+      ],
+      "targets": []
+    },
+    {
+      "slot": 26,
+      "system": "Reprodutor",
+      "id": "prostate",
+      "name": "Próstata",
+      "visible": false,
+      "joint": "Pelvis",
+      "restBounds": [
+        [
+          -0.02037949673831463,
+          0.8153518438339233,
+          0.03697175160050392
+        ],
+        [
+          0.02037949673831463,
+          0.838248610496521,
+          0.06712352484464645
+        ]
+      ],
+      "targets": []
+    },
+    {
+      "slot": 27,
+      "system": "Reprodutor",
+      "id": "seminal",
+      "name": "Vesículas seminais",
+      "visible": false,
+      "joint": "Pelvis",
+      "restBounds": [
+        [
+          -0.023995179682970047,
+          0.8360671997070312,
+          0.019040841609239578
+        ],
+        [
+          0.023995179682970047,
+          0.866692304611206,
+          0.033805958926677704
+        ]
+      ],
+      "targets": []
+    },
+    {
+      "slot": 28,
+      "system": "Digestório",
+      "id": "salivary",
+      "name": "Glândulas salivares",
+      "visible": true,
+      "joint": "Head",
+      "restBounds": [
+        [
+          -0.06121194735169411,
+          1.5585111379623413,
+          0.07335872948169708
+        ],
+        [
+          0.06121194735169411,
+          1.5945541858673096,
+          0.09665018320083618
+        ]
+      ],
+      "targets": []
+    },
+    {
+      "slot": 29,
+      "system": "Linfático",
+      "id": "lymph",
+      "name": "Linfonodos",
+      "visible": true,
+      "joint": "Spine",
+      "restBounds": [
+        [
+          -0.0419059582054615,
+          0.9602104425430298,
+          0.018119867891073227
+        ],
+        [
+          0.0419059582054615,
+          1.1864858865737915,
+          0.02810191921889782
+        ]
+      ],
+      "targets": []
+    }
+  ]
+}

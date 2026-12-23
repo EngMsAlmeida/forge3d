@@ -34,7 +34,7 @@ class Host:Form {
  }
  protected override async void OnLoad(EventArgs e){
  base.OnLoad(e);
- Text="FORGE 3D   |   Character Studio 0.3";
+ Text="FORGE 3D   |   Character Studio 0.4";
  MinimumSize=new System.Drawing.Size(990,680);
  Width=1380;Height=900;
  if(!test)WindowState=FormWindowState.Maximized;
@@ -79,7 +79,7 @@ class Host:Form {
  if(request.Length!=3||request[0]!="save")return;
  var name=Path.GetFileName(request[1]);
  var ext=Path.GetExtension(name);
- if(Array.IndexOf(new[]{".forge",".glb",".gltf",".obj",".svg",".dxf",".png"},ext)<0)return;
+ if(Array.IndexOf(new[]{".forge",".json",".glb",".gltf",".obj",".svg",".dxf",".png"},ext)<0)return;
  await System.Threading.Tasks.Task.Yield(); using(var d=new SaveFileDialog{FileName=name,Filter="FORGE 3D (*"+ext+")|*"+ext,DefaultExt=ext.Substring(1)}){
  if(d.ShowDialog(this)!=DialogResult.OK)return;
  var bytes=Convert.FromBase64String(request[2]);
@@ -96,11 +96,13 @@ class Host:Form {
  switch(v[0]){
  case "read":w.PostWebMessageAsString(File.ReadAllText("examples/Atlas.forge"));break;
  case "shot":
- if(v[1]=="layers"||v[1]=="muscle"||v[1]=="bone"||v[1]=="fat"||v[1]=="wear"||v[1]=="organs"||v[1]=="fit"||v[1]=="rig"||v[1]=="body"||v[1]=="paint"||v[1]=="cloth"||v[1]=="depth")
+ if(v[1]=="life"||v[1]=="kidney"||v[1]=="contraction"||v[1]=="layers"||v[1]=="muscle"||v[1]=="bone"||v[1]=="fat"||v[1]=="wear"||v[1]=="organs"||v[1]=="fit"||v[1]=="rig"||v[1]=="body"||v[1]=="paint"||v[1]=="cloth"||v[1]=="depth")
  using(var f=File.Create("tests/"+v[1]+".png"))await w.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,f);
  break;
  case "forge":File.WriteAllText("examples/Atlas.forge",v[1]);break;
  case "anatomy":File.WriteAllText("examples/Anatomia.forge",v[1]);break;
+ case "life":File.WriteAllText("examples/Vida.forge",v[1]);break;
+ case "game":File.WriteAllText("examples/Personagem.json",v[1]);break;
  case "stack":File.WriteAllText("examples/Camadas.forge",v[1]);break;
  case "layers":case "person":case "glb":case "ai":case "cloth":case "gear":case "skin":File.WriteAllBytes("examples/"+v[0]+".glb",Convert.FromBase64String(v[1]));break;
  case "done":File.WriteAllText("tests/results.txt",v[1]);Close();break;

@@ -9,12 +9,15 @@ import {garment} from './cloth'
 import {depth,cancelDepth} from './depth'
 import {estimate,projectPhoto,poseJob} from './fit'
 import {profiles,shape} from './core'
-import {organs,groups} from './organs'
+import {organs,groups,catalog,settingsFor,reproductive} from './organs'
+import {envelope,inspect} from './envelope'
+import {stateFrom,step} from './game-state.mjs'
+import {applyMotion,morphTracks} from './physiology'
 import {anatomical,composition,defaultsFor,readSettings,structures,linkedOrgans,linkEyes,surfaceFit} from './layers'
 const test=location.search==='?test',send=(k,v)=>chrome.webview.postMessage(k+'|'+v),$=s=>document.querySelector(s),wait=t=>new Promise(r=>setTimeout(r,t))
 document.body.innerHTML=`<header><svg viewBox="0 0 36 36" fill="#ffaa4b"><path d="M2 3H35L29 11H10V17H25L19 25H10V34L2 28Z"/></svg><strong>FORGE <span>3D</span></strong><nav></nav><button id="new">Novo</button><button id="open">Abrir</button><button id="save" class="primary">Salvar</button></header>
 <main><aside id="left"></aside><article><div class="tools"></div><small id="help"></small><div id="badge"></div></article><aside id="right"></aside></main>
-<footer><b>● LOCAL</b><span id="status">Pronto</span><span id="stats"></span>CHARACTER STUDIO &nbsp; / &nbsp; 0.3</footer>`
+<footer><b>● LOCAL</b><span id="status">Pronto</span><span id="stats"></span>CHARACTER STUDIO &nbsp; / &nbsp; 0.4</footer>`
 let right=$('#right'),left=$('#left'),view=$('article'),status=t=>$('#status').textContent=t
 function fail(e){status('Erro · '+(e.message||e));if(test)send('error',e+' '+e.stack)}
 window.onerror=(m,u,l,c,e)=>fail(e||m);window.onunhandledrejection=e=>fail(e.reason)
@@ -77,7 +80,9 @@ function makeBody(){
 }
 function rebuildOrgans(){
  let d=project.organs
- put('Órgãos',d?.enabled?(project.stack.enabled?linkedOrgans(project.p,d,skin.skeleton):organs(project.p,d)):null)
+ let shell=d?.enabled?envelope(skin):null
+ put('Órgãos',d?.enabled?(project.stack.enabled?linkedOrgans(project.p,d,skin.skeleton,shell):organs(project.p,d,shell)):null)
+ if(project.stack.enabled)applyMotion(parts,project.life,joints)
 }
 function layer(name){let c=document.createElement('canvas');c.width=c.height=project.resolution;return {name,c,alpha:100,on:true,blend:'source-over'}}
 function mix(){
@@ -91,9 +96,11 @@ async function load(data){
  let p=JSON.parse(data)
  if(!Object.hasOwn(profiles,p.profile))p.profile='Neutro'
  p.stack=readSettings(p.profile,p.stack)
+ p.life=stateFrom(p.life)
  p.p={...shape,...p.p}
  if(!Object.keys(shape).every(k=>Number.isFinite(p.p[k])&&p.p[k]>=70&&p.p[k]<=135))throw Error('Proporções inválidas')
  if(p.organs&&(!Array.isArray(p.organs.hidden)||!Array.isArray(p.organs.scale)||!p.organs.scale.every(x=>Number.isFinite(x)&&x>=60&&x<=140)))throw Error('Órgãos inválidos')
+ p.organs=settingsFor(p.profile,p.organs)
  if(p.forge!==1||![512,1024,2048,4096].includes(p.resolution)||!Object.keys(defaults).every(k=>Number.isFinite(p.p?.[k])&&p.p[k]>0&&p.p[k]<300)||!Array.isArray(p.items)||!Array.isArray(p.hidden))throw Error('Projeto .forge inválido')
  if(!p.refs||!p.items.every(d=>typeof d.name==='string'&&/^(Mochila|Modelo|Relevo) [0-9]+( \+)*$/.test(d.name)&&d.xyz?.length===3&&d.rot?.length===3&&[...d.xyz,...d.rot,d.scale].every(Number.isFinite))||!/^#[a-f0-9]{6}$/i.test(p.base)||!Number.isFinite(p.rough)||!Number.isFinite(p.metal))throw Error('Dados de projeto inválidos')
  if(p.dress?.print)await loadImage(p.dress.print)
@@ -103,7 +110,7 @@ async function load(data){
  }
  let imgs=await Promise.all((p.layers||[]).map(l=>loadImage(l.url)))
  let models=await Promise.all(p.items.map(decodeItem))
- Object.keys(parts).forEach(k=>put(k));playing=sim=false;project=p;chosen='Corpo';ref=Object.keys(p.refs)[0]||'Frente'
+ Object.keys(parts).forEach(k=>put(k));playing=sim=running=false;project=p;chosen='Corpo';ref=Object.keys(p.refs)[0]||'Frente'
  atlas.width=atlas.height=p.resolution
  layers=imgs.map((img,i)=>{let {url,...meta}=p.layers[i],l=Object.assign(layer(meta.name),{alpha:meta.alpha,on:meta.on,blend:meta.blend});l.c.getContext('2d').drawImage(img,0,0);return l})
  delete p.layers;if(!layers.length)layers.push(layer('Pintura 01'));active=layers.length-1;history=[];redo=[]
@@ -152,6 +159,9 @@ function anatomy(){
  }
 }
 function changeProfile(k,height=project.p.altura){
+ if(project.profile!==k){
+  project.organs.hidden=project.organs.hidden.filter(i=>!reproductive.includes(i)).concat(settingsFor(k).hidden)
+ }
  project.profile=k;project.p={...profiles[k],altura:height}
  project.stack.values={...composition[k]};makeBody();ui();frame()
 }
@@ -188,7 +198,7 @@ function layerControls(){
  else note('Crie uma peça em Moda para testar o caimento.')
  note('Valores relativos ao modelo. As caixas da cena controlam a exportação. As vistas de inspeção só mudam a tela.')
 }
-let opacity=.18
+let opacity=.18,systemFilter='Todos',running=false,rate=1
 function internal(){
  const d=project.organs??={enabled:false,hidden:[],scale:groups.map(()=>100)}
  layerControls()
@@ -201,9 +211,14 @@ function internal(){
  if(!d.enabled)return
  if(!project.stack.enabled)range('Opacidade do corpo',0,100,Math.round(opacity*100),v=>mat.opacity=opacity=v/100)
  btn(row(),'Focar tronco',()=>{orbit.target.copy(deform(project.p,0,2.88,0));camera.position.copy(orbit.target).add(new V(0,0,1.41));orbit.update()})
+ select(row(),['Todos',...new Set(catalog.map(x=>x[2]))],systemFilter,s=>{systemFilter=s;ui()})
+ btn(row(),'Isolar sistema',()=>{d.hidden=catalog.flatMap((entry,i)=>systemFilter==='Todos'||entry[2]===systemFilter?[]:[i]);rebuildOrgans();ui()})
+ btn(row(),'Visibilidade do perfil',()=>{d.hidden=settingsFor(project.profile).hidden;rebuildOrgans();ui()})
  groups.forEach((name,i)=>{
+  if(systemFilter!=='Todos'&&catalog[i][2]!==systemFilter)return
   field(right,name,'checkbox',!d.hidden.includes(i),v=>{parts['Órgãos'].children[i].visible=v;d.hidden=groups.map((_,j)=>j).filter(j=>!parts['Órgãos'].children[j].visible);stats()})
-  range('Escala · %',60,140,d.scale[i],v=>{d.scale[i]=v;rebuildOrgans();tree()})
+  let slider=range('Escala · %',60,140,d.scale[i],v=>d.scale[i]=v)
+  slider.onchange=()=>{rebuildOrgans();tree()}
  })
 }
 function ui(tab=workspace){
@@ -211,7 +226,7 @@ function ui(tab=workspace){
  
  workspace=tab;let nav=$('nav');nav.replaceChildren()
  setSurface()
- let pages={Criar:create,Corpo:anatomy,Anatomia:internal,Textura:paint,Moda:fashion,Acessórios:equipment,Movimento:motion,Exportar:exportPage}
+ let pages={Criar:create,Corpo:anatomy,Anatomia:internal,Vida:lifePanel,Textura:paint,Moda:fashion,Acessórios:equipment,Movimento:motion,Exportar:exportPage}
  for(let k in pages)btn(nav,k,()=>ui(k),workspace===k?'active':'')
  right.replaceChildren();el(right,'h2',workspace);tree();tools();pages[workspace]()
 }
@@ -259,7 +274,7 @@ const cutA=new T.Plane(new V(-1,0,0)),cutB=new T.Plane(new V(1,0,0))
 const leftCut=[cutA],rightCut=[cutB]
 renderer.localClippingEnabled=true
 function viewing(){
- return project?.stack.enabled&&['Anatomia','Movimento'].includes(workspace)?project.stack.view:null
+ return project?.stack.enabled&&['Anatomia','Movimento','Vida'].includes(workspace)?project.stack.view:null
 }
 function setSurface(){
  const v=viewing()
@@ -662,12 +677,13 @@ function pose(t){
  clock=t
  joints.forEach((b,i)=>b.rotation.x=angle(i,t,action))
  skin.updateMatrixWorld(true);skin.boundingSphere=null
+ if(project.stack.enabled)applyMotion(parts,project.life,joints)
  for(let part of Object.values(parts))part.traverse(o=>{if(o.isSkinnedMesh)o.boundingSphere=null})
  if($('#timeline'))$('#timeline').value=t
 }
 function clips(o){
  if(!o.userData.independentRig&&o!==root&&!(o.isSkinnedMesh&&['Corpo','Roupa'].includes(o.name)))return []
- return actions.map(name=>{
+ let result=actions.map(name=>{
  let tracks=[]
  joints.forEach((b,i)=>{
  if(i<6&&i!==3)return
@@ -675,17 +691,79 @@ function clips(o){
  for(let j=0;j<=30;j++){times.push(j/30);values.push(...new T.Quaternion().setFromAxisAngle(new V(1,0,0),angle(i,j/30,name)).toArray())}
  tracks.push(new T.QuaternionKeyframeTrack(b.name+'.quaternion',times,values))
  })
+ if(project.stack.enabled)tracks.push(...morphTracks(o,project.life,1,t=>joints.map((_,i)=>angle(i,t,name))))
  return new T.AnimationClip(name,1,tracks)
  })
+ if(project.stack.enabled){
+  let tracks=morphTracks(o,project.life,4,t=>joints.map((_,i)=>angle(i,t,'Respirar')))
+  if(tracks.length)result.push(new T.AnimationClip('Fisiologia',4,tracks))
+ }
+ return result
 }
 function tick(now){
  simulate()
+ if(project?.stack.enabled){
+  if(running){
+   step(project.life,Math.min(.08,(now-prev)/1000)*rate,playing?({Correr:1,Caminhar:.42,Atacar:.77}[action]??0):0)
+   if(workspace==='Vida')showVitals()
+  }
+  applyMotion(parts,project.life,joints)
+ }
  if(playing){let t=clock+Math.min(.05,(now-prev)/1000)*speed;if(t>=1&&!loop){playing=false;t=1}pose(t>1?t%1:t)}
  prev=now
+}
+function showVitals(){
+ let s=project.life,line=$('#pulse')
+ if(!line)return
+ line.textContent=Math.round(s.pulse)+' bpm   ·   '+Math.round(s.breaths)+' resp/min'
+ for(let m of right.querySelectorAll('meter')){
+  m.value=s[m.name]
+  m.nextSibling.textContent=Math.round(m.value*100)+'%'
+ }
+}
+function lifePanel(){
+ if(!project.stack.enabled||!project.organs.enabled){
+  note('Ative as camadas para articular músculos e órgãos.')
+  btn(row(),'Ativar anatomia',()=>{project.stack.view='Órgãos';enableStack(true)},'primary')
+  return
+ }
+ let s=project.life
+ select(row(),['Dividido','Músculos','Órgãos','Pele','Roupa','Ossos','Gordura'],project.stack.view,v=>{project.stack.view=v;setSurface()})
+ let r=row()
+ btn(r,running?'Pausar':'Simular',()=>{running=!running;ui()},'primary')
+ btn(r,'Reiniciar',()=>{project.life=stateFrom();running=false;ui()})
+ btn(row(),'Focar tronco',()=>{orbit.target.copy(deform(project.p,0,2.88,0));camera.position.copy(orbit.target).add(new V(0,0,1.48));orbit.update()})
+ el(right,'p','','vital').id='pulse'
+ for(let [k,name] of Object.entries({energy:'Energia',oxygen:'Oxigênio',water:'Hidratação',food:'Digestão',waste:'Resíduos',bladder:'Bexiga',fatigue:'Fadiga'})){
+  let line=el(right,'label',name,'resource'),m=el(line,'meter')
+  m.name=k;el(line,'output')
+ }
+ showVitals()
+ r=row()
+ btn(r,'Comer',()=>{s.food=Math.min(1,s.food+.35);showVitals()})
+ btn(r,'Beber',()=>{s.water=Math.min(1,s.water+.3);showVitals()})
+ btn(r,'Esvaziar',()=>{s.bladder=0;showVitals()})
+ range('Esforço · %',0,100,Math.round(s.effort*100),v=>s.effort=v/100)
+ range('Velocidade · ×',.25,5,rate,v=>rate=v,right,.25)
+ range('Ativação muscular · %',0,100,Math.round(s.manual*100),v=>s.manual=v/100)
+ range('Força muscular · %',0,100,Math.round(s.power*100),v=>s.power=v/100)
+ btn(row(),'Estado do jogo · JSON',()=>download('Personagem.json',JSON.stringify(gameSnapshot(),null,2)))
+ note('Modelo de jogo, sem finalidade médica. Simular continua ao trocar de aba. Em Movimento, correr e atacar aumentam o esforço.')
+}
+function gameSnapshot(){
+ const records=parts['Órgãos'].children.map(o=>{
+  o.geometry.computeBoundingBox()
+  const box=o.geometry.boundingBox
+  return {...o.userData,name:o.name,visible:o.visible&&parts['Órgãos'].visible,
+   joint:joints[catalog[o.userData.slot][3]].name,restBounds:[box.min.toArray(),box.max.toArray()],
+   targets:Object.keys(o.morphTargetDictionary||{})}
+ })
+ return {schema:'forge.life.v1',units:'m',up:'Y',profile:project.profile,state:{...project.life},organs:records}
 }
 function motion(){
  h('Rig · 18 ossos')
  if(project.stack.enabled)select(row(),['Dividido','Ossos','Músculos','Órgãos','Gordura','Pele','Roupa'],project.stack.view,v=>{project.stack.view=v;setSurface()})
+ if(project.stack.enabled)field(right,'Simular metabolismo','checkbox',running,v=>running=v)
  field(right,'Mostrar esqueleto','checkbox',skeletonShown,v=>skeletonShown=helper.visible=v)
  select(row(),actions,action,v=>{action=v;pose(0)})
  let r=row()
@@ -866,7 +944,7 @@ await addItem('Mochila','data:;base64,AA==','box')
  assert(new Set(widths).size===3,'Três perfis distintos')
  project.organs={enabled:true,hidden:[7],scale:groups.map(()=>100)}
  makeBody();let organsFile=save();await load(organsFile)
- assert(parts['Órgãos'].children.length===8&&!parts['Órgãos'].children[7].visible,'Órgãos editáveis persistidos')
+ assert(parts['Órgãos'].children.length===groups.length&&!parts['Órgãos'].children[7].visible,'Órgãos editáveis persistidos')
  ui('Anatomia');right.querySelector('button').click();await shot('organs');ui('Exportar')
  report.push({internal:validate(await parse(await binary(parts['Órgãos'])))})
  send('anatomy',organsFile)
@@ -884,6 +962,14 @@ await addItem('Mochila','data:;base64,AA==','box')
  let measures={}
  for(let k of Object.keys(profiles)){
   changeProfile(k)
+  for(let time of [0,.18,.25,.5,.75]){
+   project.life.air=time;project.life.beat=time;project.life.gut=time
+   action='Respirar';pose(time)
+   let check=inspect(envelope(skin,true),parts['Órgãos'],true)
+   report.push({profile:k,time,containment:check})
+   assert(check.outside===0,'Volume interno · '+k+' '+time+' '+JSON.stringify(check))
+  }
+  pose(0);action='Caminhar'
   measures[k]=parts.Gordura.userData.meanDepth
   let coverage=skirtCoverage()
   report.push({profile:k,coverage})
@@ -911,13 +997,42 @@ await addItem('Mochila','data:;base64,AA==','box')
  send('stack',portable)
  let whole=await binary(root),loaded=await new GLTFLoader().parseAsync(whole,'')
  let result=validate(loaded.scene)
- assert(result.skins===14&&loaded.animations.length===4,'GLB com seis camadas e quatro movimentos')
+ assert(result.skins===6+groups.length-project.organs.hidden.length&&loaded.animations.length===5,'GLB com seis camadas e clipe de fisiologia')
  report.push({stack:result})
+ let lifeClip=loaded.animations.find(c=>c.name==='Fisiologia')
+ assert(lifeClip.tracks.some(t=>t.name.includes('Coração')&&t.name.includes('morphTargetInfluences')),'Batimento no GLB')
+ assert(loaded.animations[0].tracks.some(t=>t.name.includes('Músculos')&&t.name.includes('morphTargetInfluences')),'Contração no GLB')
  send('layers',(await dataURL(new Blob([whole]))).split(',')[1])
  for(let k of anatomical){
   let reloaded=await new GLTFLoader().parseAsync(await binary(parts[k]),'')
-  assert(validate(reloaded.scene).skins>0&&reloaded.animations.length===4,'GLB modular · '+k)
+  assert(validate(reloaded.scene).skins>0&&reloaded.animations.length>=4,'GLB modular · '+k)
  }
+ let s=project.life
+ function shifts(mesh,change){
+  let a=mesh.geometry.attributes.position,old=[]
+  for(let i=0;i<a.count;i+=5)old.push(mesh.getVertexPosition(i,new V()))
+  change();applyMotion(parts,s,joints)
+  return Math.max(...old.map((p,i)=>p.distanceTo(mesh.getVertexPosition(i*5,new V()))))
+ }
+ let flex=shifts(parts['Músculos'],()=>s.manual=1)
+ let heart=shifts(parts['Órgãos'].children[2],()=>s.beat=.18)
+ let lung=shifts(parts['Órgãos'].children[1],()=>s.air=.5)
+ report.push({flex,heart,lung})
+ assert(flex>.001&&lung>.001&&heart>.001,'Deformações locais sem girar articulações')
+ let baseline={...s}
+ for(let i=0;i<300;i++)step(s,1/60,1)
+ assert(s.pulse>baseline.pulse&&s.fatigue>baseline.fatigue&&s.food<baseline.food&&s.energy<baseline.energy&&s.bladder>baseline.bladder,'Esforço, digestão e filtração')
+ project.stack.view='Músculos';ui('Vida');frame();await shot('contraction')
+ project.stack.view='Órgãos';ui();right.querySelectorAll('button')[2].click()
+ await shot('life')
+ let live=save();send('life',live)
+ let snapshot=gameSnapshot()
+ assert(snapshot.organs.length===groups.length&&snapshot.organs[5].id==='kidneys'&&snapshot.organs[5].joint==='Spine','Mapa de órgãos do jogo')
+ send('game',JSON.stringify(snapshot,null,2))
+ await load(live);assert(project.life.pulse===s.pulse&&project.life.energy===s.energy,'Recursos de jogo persistidos')
+ ui('Vida');frame(0,-1)
+ parts['Órgãos'].children.forEach((o,i)=>o.visible=[5,7,16,17].includes(i))
+ orbit.target.copy(deform(project.p,0,1.44,0));camera.position.copy(orbit.target).add(new V(0,0,-1));orbit.update();await shot('kidney')
  send('done',JSON.stringify(report))
 }
 load(JSON.stringify(fresh())).then(()=>test&&check()).catch(fail)

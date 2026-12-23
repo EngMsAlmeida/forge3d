@@ -1,3 +1,26 @@
+# Testes de integração · 0.4
+
+A suíte do executável em Windows x64 identificou a NVIDIA GeForce RTX 3050 Laptop 6 GB no viewport e na análise de pose. A análise da referência sintética na GPU levou cerca de 0,56 s. Foram observados até 523 MiB na placa inteira e 1.031 MiB na soma dos conjuntos de trabalho do host e processos WebView2. A lógica de simulação e o ajuste geométrico executam em JavaScript na CPU. Esses picos amostrados não são alocações exclusivas.
+
+| Teste | Resultado |
+| --- | --- |
+| Comparativo da 0.3 | Grupo dos rins na escala padrão com 902, 927 e 886 vértices externos nos perfis neutro, feminino e masculino, respectivamente. A tesselação mudou na versão nova. |
+| Contenção 0.4 em repouso | 39.335 vértices internos por configuração, três perfis e duas escalas (100% e 140%). Nenhum vértice fora da faixa de profundidade. 1.080 raios amostrais adicionais partindo da região renal encontraram a pele nas duas direções. |
+| Respiração | A primeira integração expôs 23 vértices pulmonares no perfil feminino. Após reservar espaço para inspiração, zero vértices externos em 590.025 avaliações (três perfis, cinco fases). Menor folga axial amostrada de 7,7 mm. |
+| Deformação local | Com as articulações paradas, a amostra registrou deslocamentos máximos de cerca de 14,5 mm na musculatura, 11,1 mm no coração e 4,0 mm nos pulmões. |
+| Intercâmbio | GLB reimportado com 207.892 triângulos, 34 malhas com pesos, 5 clipes e zero faces degeneradas detectadas. Exportação modular e mapa JSON passaram. |
+| Jogo | Esforço, recuperação, filtração, digestão, persistência e limites verificados. O teste do GLB também leu os valores binários dos canais de deformação. Nenhum motor de jogo externo foi certificado. |
+
+Reproduza os testes auxiliares na raiz após instalar as dependências.
+
+```powershell
+node tests/game-state.mjs
+node tests/glb-life.mjs
+node_modules\.bin\esbuild.cmd tests/contain.js --loader:.obj=text --bundle --platform=node --outfile=tests/check.tmp
+node tests/check.tmp
+```
+
+Confira [dados de contenção anteriores](tests/containment-0.3.txt), [dados novos](tests/containment-0.4.txt) e [suíte Windows](tests/results.txt). Testes geométricos por amostragem não provam que não existe interseção em todas as poses. Os registros abaixo são históricos.
 # Testes de integração · 0.3
 
 O FORGE3D.exe executou a suíte local no Windows com a RTX 3050 Laptop 6 GB identificada pelo contexto gráfico de renderização e pelo Worker de IA. Pico amostrado de 513 MiB na placa inteira e 937 MiB na soma dos conjuntos de trabalho do host e processos WebView2. Não são medições de alocação exclusiva. O processamento de imagem continua funcionando na GPU e na CPU.

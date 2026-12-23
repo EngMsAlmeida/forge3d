@@ -17,3 +17,7 @@ Novo pipeline em src/fit.js e src/pose-worker.js. A segunda execução na mesma 
 ## Versão 0.3
 
 Integração do esqueleto ilustrativo, músculos, órgãos, gordura, pele e roupas. A primeira malha de saia atravessava as coxas. A correção por elipses ampliadas deixou folgas excessivas. A versão seguinte usa limites direcionais calculados da pele e mede a cobertura da saia em seções transversais. A suíte valida perfis, movimentos, persistência e arquivos modulares.
+
+## Versão 0.4
+
+A versão 0.3 foi publicada no GitHub Releases e o digest SHA-256 foi conferido. Corrigimos a projeção dos rins e o excesso de expansão pulmonar observado no teste dinâmico. A aba Vida usa recursos normalizados de jogo e canais de deformação articulados. A validação inclui contenção em repouso e movimento, arquivos GLB e módulo de simulação independente. A documentação está em VIDA.md e TEST_REPORT.md.

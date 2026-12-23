@@ -23,3 +23,7 @@ Os valores em porcentagem são multiplicadores visuais. A pele e a superfície a
 ## Vestuário
 
 O ajustador estima seções transversais da pele em repouso e projeta as partículas da roupa para fora dessas seções, mantendo os moldes. A folga é adicional. Tecidos muito apertados podem esticar. O ajuste não substitui a revisão dos moldes. Em Movimento, use Transferir pesos à roupa após simular. A colisão não é recalculada em cada quadro de animação. Confira poses extremas e regiões onde a pele ou as formas internas possam atravessar outros componentes.
+
+## Atualização 0.4
+
+Os oito grupos originais foram ampliados para trinta grupos e há deformação local dos músculos. As limitações de movimento descritas acima referem-se à versão 0.3. Leia [Vida](VIDA.md) para o catálogo atual e as regras de simulação.

@@ -20,3 +20,7 @@ Abra Anatomia e marque Incluir órgãos. Use Focar tronco, depois F para retorna
 ## Versão 0.3 · Anatomia por camadas
 
 Veja [Anatomia por camadas](ANATOMY.md). Abra examples/Camadas.forge e clique em Anatomia. Inspecione a vista Dividido, ajuste a composição, alterne para Roupa e teste o resultado em Movimento. No modo básico apenas a pele é articulada com o rig e as roupas podem ser vinculadas. Ative as camadas para integrar as formas internas.
+
+## Versão 0.4 · Vida
+
+Abra examples/Vida.forge e entre em Vida. Clique em Simular para acompanhar os sistemas. Reiniciar retorna ao repouso. O [guia Vida](VIDA.md) descreve como controlar a contração, isolar os rins, testar a recuperação e exportar os recursos de jogo.
