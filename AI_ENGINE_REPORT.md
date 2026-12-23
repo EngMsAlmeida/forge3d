@@ -11,3 +11,10 @@ Valores de referência dos projetos, sem benchmarks locais dos cinco motores vol
 - [TRELLIS](https://github.com/microsoft/TRELLIS) tem opções de representação e condicionamento por imagens, referência de 16 GB em Linux e Windows sem teste pleno no projeto. Pesos e dependências não auditados para distribuição.
 
 A triagem não compara qualidade, tempo ou direitos comerciais de saídas que não foram geradas. Ajustar a HM08 exigiria correspondências anatômicas confiáveis, regularização da deformação e validação de superfícies não vistas. O relevo não fornece esses dados. Não há transferência automática ou IA de texturas.
+
+## 0.2 · Ajuste corporal completo por referência
+O [Pose Landmarker do Google](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker/web_js) é executado em um Worker local por chamada. O pipeline usa os pontos previstos para normalizar distâncias pelo comprimento do tronco. Com a máscara, mede larguras em níveis do tronco e transfere cores por projeção frontal UV. O corpo continua paramétrico e é rearticulado com 18 ossos. Altura absoluta e perfis dependem do usuário. Sem detecção suficiente a ação é recusada.
+
+A via GPU usa WebGL2 com preferência por alto desempenho e não requer CUDA ou Python. Na CPU, a máscara retornou uma incompatibilidade no ImageFrame da biblioteca, então o modo CPU utiliza apenas landmarks. Não confundir esses tempos com os de um modelo de difusão tridimensional. Não são inferidos órgãos, gênero, cabelo ou superfícies ocultas.
+
+O modelo de pose é opcional, independente do modelo de relevo. O download do Google, iniciado em Criar, não envia fotos e verifica a integridade antes de gravar o arquivo. A análise não exige acesso à rede.

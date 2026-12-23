@@ -10,3 +10,6 @@ Fase 6 · Simulação Verlet com restrições e persistência do tecido
 Fase 7 · Rig corporal, quatro ciclos e peças independentes
 Fase 8 · Exportação modular e redução por células. Revisar movimento da raiz e interseções
 Fase 9 · Raiz e pesos corrigidos na pose de teste. Worker cancelável, estampas, salvamento nativo e reabertura do disco. Abertura normal verificada. Versão 0.1 com limites em KNOWN_LIMITATIONS.md.
+
+## 0.2
+Novo pipeline em src/fit.js e src/pose-worker.js. A segunda execução na mesma janela travou com o runtime compartilhado. Isolamos chamadas em Workers descartáveis e limitamos máscaras à GPU após reproduzir erro de canal na CPU. O WebView2 escolhia a Intel UHD. Com preferência por alto desempenho, os dois contextos de teste identificaram a RTX 3050. Adicionamos perfis, anatomia interna e instalação local de pesos com hash fixo.

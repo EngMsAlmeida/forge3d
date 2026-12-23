@@ -6,3 +6,5 @@ tests/error.txt
 
 release/
 tests/mini.png
+app/pose.task
+ForgeBuild.exe

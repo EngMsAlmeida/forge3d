@@ -1,13 +1,46 @@
-# FORGE 3D · Character Studio 0.1 para Windows
+# FORGE 3D · Character Studio
 
-Abra FORGE3D.exe com dois cliques. Mantenha a pasta app e as três DLLs ao lado do programa. Para começar com um personagem vestido use Abrir e selecione examples/Atlas.forge.
+**Criação de personagens para Windows x64 com processamento local.** Use uma foto frontal para ajustar um humanoide completo com UV e esqueleto. Pinte a superfície, crie peças de roupa e leve o resultado para outro editor em GLB.
 
-O editor funciona localmente. Há um corpo neutro parametrizável, pintura corporal, relevo por profundidade, dois painéis de roupa com física, importação modular e quatro movimentos experimentais. Não há geração volumétrica a partir de fotos.
+[Baixar para Windows](https://github.com/EngMsAlmeida/forge3d/releases/latest) · [Manual em português](USER_GUIDE.md) · [Testes](TEST_REPORT.md) · [Limitações](KNOWN_LIMITATIONS.md)
 
-- [Primeira sessão](USER_GUIDE.md)
-- [Testes e medições](TEST_REPORT.md)
-- [Limitações](KNOWN_LIMITATIONS.md)
-- [Licenças](COMMERCIAL_USE_REPORT.md)
-- [Compilação](BUILD.md)
+![Personagem ajustado pela silhueta de uma referência de teste](tests/fit.png)
 
-![Teste de movimento](tests/rig.png)
+## Comece em cinco passos
+
+1. Extraia o ZIP da versão mais recente em uma pasta gravável e abra **FORGE3D.exe**. Mantenha as DLLs e a pasta app ao lado do executável.
+2. Em **Criar**, use **Baixar modelo do Google** se o modelo de pose estiver ausente. O aplicativo confere o SHA-256 antes da instalação. Só esse download precisa de rede.
+3. Em **Corpo**, escolha um perfil inicial. Em **Criar**, carregue uma vista frontal, em pé, com cabeça e pés visíveis e braços afastados.
+4. Clique em **Gerar personagem 360°**. O modelo estima pontos corporais e silhueta. Algoritmos locais ajustam a base HM08 e preservam o rig. A projeção de cor frontal é opcional. As costas seguem a base. A função não recria a identidade, o cabelo ou as roupas da pessoa.
+5. Ajuste o resultado, salve o projeto portátil com **Ctrl+S** e use **Exportar → GLB**. Para abrir uma cena pronta, experimente [Atlas.forge](examples/Atlas.forge).
+
+## Ferramentas
+
+| Área | O que você pode fazer |
+| --- | --- |
+| Corpo | Alternar perfis neutro, feminino e masculino e editar as proporções individualmente |
+| Anatomia | Inspecionar oito grupos de órgãos ilustrativos, mudar a escala e controlar visibilidade |
+| Textura | Pintar em 3D e UV com camadas e decalques |
+| Moda | Editar painéis, costurar, simular e aplicar estampas |
+| Acessórios e movimento | Posicionar objetos, visualizar o esqueleto e testar quatro ciclos |
+| Exportar | Validar GLB, exportar peças separadas e gerar uma cópia reduzida |
+
+![Camada de anatomia ilustrativa](tests/organs.png)
+
+## Desenvolvimento
+
+Requer Windows x64, PowerShell 7, Node.js, .NET Framework e WebView2. Para compilar um clone, execute os comandos em PowerShell na raiz.
+
+```powershell
+npm.cmd ci --ignore-scripts --no-audit
+./build.ps1
+.\FORGE3D.exe
+```
+
+A compilação copia o runtime do MediaPipe de node_modules. Para usar o executável sem compilar, baixe o ZIP em Releases. Leia [Compilação](BUILD.md) e [Arquitetura](ARCHITECTURE.md).
+
+## Privacidade e direitos
+
+Fotos são processadas localmente e ficam incorporadas nos projetos salvos. Não publique um .forge que contenha fotos privadas. Os exemplos usam renderizações próprias. As formas internas são ilustrações artísticas sem uso médico.
+
+Consulte [dependências](THIRD_PARTY_LICENSES.md), [modelos](MODEL_LICENSES.md), [malha corporal](BODY_ASSET_LICENSES.md) e [uso comercial](COMMERCIAL_USE_REPORT.md). O repositório público não atribui automaticamente uma licença de redistribuição ao código próprio.

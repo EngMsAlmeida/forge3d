@@ -11,3 +11,8 @@
 10. Em Movimento use Transferir pesos à roupa depois de simular. Experimente os ciclos e observe junções, quadris e ombros. Parar retorna à base.
 11. Salve o .forge com Ctrl+S e selecione o destino. Ctrl+O reabre o projeto. Há uma cópia local de recuperação a cada 45 s se o projeto couber na cota do navegador. Ela pode ser substituída pela próxima sessão.
 12. Em Exportar selecione Visíveis ou uma peça e clique Exportar GLB. Use arquivos individuais para verificar escala e materiais antes de importar em um jogo.
+
+## Versão 0.2 · Personagem completo
+Na primeira execução da distribuição pública, em Criar baixe o modelo de pose. Escolha o perfil em Corpo antes de fazer a análise. Use uma imagem frontal de uma única pessoa de corpo inteiro. Evite braços cruzados e peças largas. Em Criar escolha Gerar personagem 360°. Essa ação ajusta a base do projeto atual. Na mesma sessão, em Criar use Reverter último ajuste para desfazer esse passo. A projeção opcional de cor na GPU cria uma camada que pode ser apagada ou retocada. O modo CPU usa apenas pontos corporais. O botão Gerar relevo 3D mantém a função anterior.
+
+Abra Anatomia e marque Incluir órgãos. Use Focar tronco, depois F para retornar ao enquadramento completo. Desmarque os grupos que não quiser exportar. Salve o projeto para preservar as escalas e a visibilidade. Fotografias de referência ficam dentro do arquivo salvo e podem ser copiadas por quem tiver acesso a ele.

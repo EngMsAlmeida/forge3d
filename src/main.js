@@ -7,10 +7,13 @@ import {OBJExporter} from 'three/addons/exporters/OBJExporter.js'
 import {body,defaults,validate,deform,V} from './core'
 import {garment} from './cloth'
 import {depth,cancelDepth} from './depth'
+import {estimate,projectPhoto,poseJob} from './fit'
+import {profiles,shape} from './core'
+import {organs,groups} from './organs'
 const test=location.search==='?test',send=(k,v)=>chrome.webview.postMessage(k+'|'+v),$=s=>document.querySelector(s),wait=t=>new Promise(r=>setTimeout(r,t))
 document.body.innerHTML=`<header><svg viewBox="0 0 36 36" fill="#ffaa4b"><path d="M2 3H35L29 11H10V17H25L19 25H10V34L2 28Z"/></svg><strong>FORGE <span>3D</span></strong><nav></nav><button id="new">Novo</button><button id="open">Abrir</button><button id="save" class="primary">Salvar</button></header>
 <main><aside id="left"></aside><article><div class="tools"></div><small id="help"></small><div id="badge"></div></article><aside id="right"></aside></main>
-<footer><b>● LOCAL</b><span id="status">Pronto</span><span id="stats"></span>CHARACTER STUDIO &nbsp; / &nbsp; 0.1</footer>`
+<footer><b>● LOCAL</b><span id="status">Pronto</span><span id="stats"></span>CHARACTER STUDIO &nbsp; / &nbsp; 0.2</footer>`
 let right=$('#right'),left=$('#left'),view=$('article'),status=t=>$('#status').textContent=t
 function fail(e){status('Erro · '+(e.message||e));if(test)send('error',e+' '+e.stack)}
 window.onerror=(m,u,l,c,e)=>fail(e||m);window.onunhandledrejection=e=>fail(e.reason)
@@ -24,8 +27,12 @@ const pick=(accept,f)=>{let i=document.createElement('input');i.type='file';i.ac
 dataURL=b=>new Promise((r,j)=>{let f=new FileReader();f.onload=()=>r(f.result);f.onerror=j;f.readAsDataURL(b)}),
 loadImage=async url=>{if(!/^data:image\/(png|webp|jpeg);/i.test(url))throw Error('Imagem incompatível');let i=new Image();i.src=url;await i.decode();return i},
 download=async(name,data)=>{let b=data instanceof Blob?data:new Blob([data]);send('save',name+'|'+(await dataURL(b)).split(',')[1])}
-if(!test)chrome.webview.addEventListener('message',e=>status(e.data))
-const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}),canvas=renderer.domElement
+let needsPose=location.search==='?setup'
+if(!test)chrome.webview.addEventListener('message',e=>{
+ if(e.data.startsWith('Modelo instalado')){needsPose=false;if(workspace==='Criar')ui()}
+ status(e.data)
+})
+const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:true}),canvas=renderer.domElement
 renderer.setClearColor(0,0);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));view.append(canvas)
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(32,1,.01,100),orbit=new OrbitControls(camera,canvas),root=new T.Group(),grid=new T.GridHelper(8,80,0x71757a,0x515459)
 grid.material.transparent=true;grid.material.opacity=.42
@@ -48,7 +55,7 @@ function put(name,o){
 }
 const atlas=document.createElement('canvas'),ctx=atlas.getContext('2d'),tex=new T.CanvasTexture(atlas),mat=new T.MeshStandardMaterial({map:tex})
 tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
-const fresh=()=>({forge:1,p:{...defaults},base:'#a2afbf',rough:.62,metal:.14,hidden:[],refs:{},items:[],resolution:1024})
+const fresh=()=>({forge:1,p:{...profiles.Neutro},profile:'Neutro',base:'#a2afbf',rough:.62,metal:.14,hidden:[],refs:{},items:[],resolution:1024})
 function makeBody(){
  let p=project.p
  skin=new T.Mesh(body(p),mat);put('Corpo',skin)
@@ -60,6 +67,7 @@ function makeBody(){
  iris.position.z=.008*p.altura/175;eye.add(iris);eyes.add(eye)
  }
  put('Olhos',eyes)
+ put('Órgãos',project.organs?.enabled?organs(p,project.organs):null)
  rigBody();if(project.dress?.bound&&parts.Roupa)recloth()
 }
 function layer(name){let c=document.createElement('canvas');c.width=c.height=project.resolution;return {name,c,alpha:100,on:true,blend:'source-over'}}
@@ -72,6 +80,10 @@ function mix(){
 function save(){return JSON.stringify({...project,layers:layers.map(({c,...l})=>({...l,url:c.toDataURL()}))})}
 async function load(data){
  let p=JSON.parse(data)
+ if(!Object.hasOwn(profiles,p.profile))p.profile='Neutro'
+ p.p={...shape,...p.p}
+ if(!Object.keys(shape).every(k=>Number.isFinite(p.p[k])&&p.p[k]>=70&&p.p[k]<=135))throw Error('Proporções inválidas')
+ if(p.organs&&(!Array.isArray(p.organs.hidden)||!Array.isArray(p.organs.scale)||!p.organs.scale.every(x=>Number.isFinite(x)&&x>=60&&x<=140)))throw Error('Órgãos inválidos')
  if(p.forge!==1||![512,1024,2048,4096].includes(p.resolution)||!Object.keys(defaults).every(k=>Number.isFinite(p.p?.[k])&&p.p[k]>0&&p.p[k]<300)||!Array.isArray(p.items)||!Array.isArray(p.hidden))throw Error('Projeto .forge inválido')
  if(!p.refs||!p.items.every(d=>typeof d.name==='string'&&/^(Mochila|Modelo|Relevo) [0-9]+( \+)*$/.test(d.name)&&d.xyz?.length===3&&d.rot?.length===3&&[...d.xyz,...d.rot,d.scale].every(Number.isFinite))||!/^#[a-f0-9]{6}$/i.test(p.base)||!Number.isFinite(p.rough)||!Number.isFinite(p.metal))throw Error('Dados de projeto inválidos')
  if(p.dress?.print)await loadImage(p.dress.print)
@@ -97,7 +109,7 @@ function tree(){
  left.replaceChildren();h('Cena',left)
  for(let [name,o] of Object.entries(parts)){
  let line=el(left,'div','','item'),i=el(line,'input');i.type='checkbox';i.checked=o.visible;i.onchange=()=>{o.visible=i.checked;project.hidden=Object.keys(parts).filter(k=>!parts[k].visible);stats()}
- btn(line,name,()=>{chosen=name;ui(name==='Roupa'?'Moda':name==='Corpo'||name==='Olhos'?'Corpo':'Acessórios')},chosen===name?'active':'')
+ btn(line,name,()=>{chosen=name;ui(name==='Órgãos'?'Anatomia':name==='Roupa'?'Moda':name==='Corpo'||name==='Olhos'?'Corpo':'Acessórios')},chosen===name?'active':'')
  }
  h('Visualização',left);field(left,'Grade','checkbox',grid.visible,v=>grid.visible=v)
  range('Luz principal',0,5,key.intensity,v=>key.intensity=v,left,.1)
@@ -116,21 +128,44 @@ function tools(){
  $('#help').textContent=workspace==='Textura'?'Pinte com o botão esquerdo   ·   Alt + arraste para girar':'Arraste para girar   ·   Roda para zoom   ·   Direito para mover'
 }
 function anatomy(){
- h('Base HM08  /  Neutra')
+ h('Perfil corporal · HM08')
+ select(row(),Object.keys(profiles),project.profile,k=>{project.profile=k;project.p={...profiles[k],altura:project.p.altura};makeBody();ui();frame()})
  let r=row()
- btn(r,'Restaurar',()=>{project.p={...defaults};makeBody();ui();frame()})
+ btn(r,'Restaurar',()=>{project.p={...profiles[project.profile]};makeBody();ui();frame()})
  btn(r,'Rosto',()=>{orbit.target.copy(deform(project.p,0,7.2,.6));camera.position.copy(orbit.target).add(new V(0,0,.7));orbit.update()})
- for(let k in defaults){
+ let focus=project.profile==='Feminino'?['busto','pelve','glúteos','coxas']:project.profile==='Masculino'?['tórax','peitoral','pescoço','mandíbula']:[]
+ for(let k of new Set([...focus,...Object.keys(defaults),...Object.keys(shape)])){
+ if(k==='altura'&&focus.length)h('Proporções gerais')
  if(k==='cabeça')h('Cabeça e extremidades')
  let height=k==='altura'
  range(k[0].toUpperCase()+k.slice(1)+(height?' base · cm':' · %'),height?140:70,height?215:135,project.p[k],v=>{project.p[k]=v;makeBody()})
  }
 }
+let opacity=.18
+function internal(){
+ const d=project.organs??={enabled:false,hidden:[],scale:groups.map(()=>100)}
+ h('Anatomia ilustrativa')
+ field(right,'Incluir órgãos','checkbox',d.enabled,v=>{
+  d.enabled=v;project.hidden=project.hidden.filter(k=>k!=='Órgãos')
+  makeBody();ui()
+ })
+ note('Modelos estilizados para criação artística. Sem finalidade clínica. A transparência vale só nesta vista.')
+ if(!d.enabled)return
+ range('Opacidade do corpo',0,100,Math.round(opacity*100),v=>mat.opacity=opacity=v/100)
+ btn(row(),'Focar tronco',()=>{orbit.target.copy(deform(project.p,0,2.88,0));camera.position.copy(orbit.target).add(new V(0,0,1.41));orbit.update()})
+ groups.forEach((name,i)=>{
+  let o=parts['Órgãos'].children[i]
+  field(right,name,'checkbox',o.visible,v=>{o.visible=v;d.hidden=groups.map((_,j)=>j).filter(j=>!parts['Órgãos'].children[j].visible);stats()})
+  range('Escala · %',60,140,d.scale[i],v=>{d.scale[i]=v;o.scale.setScalar(v/100*project.p.altura/1665.89)})
+ })
+}
 function ui(tab=workspace){
  if(workspace==='Movimento'&&tab!=='Movimento'){playing=false;clock=0;joints.forEach(b=>b.rotation.x=0);helper.visible=false;skeletonShown=false}
  
  workspace=tab;let nav=$('nav');nav.replaceChildren()
- let pages={Criar:create,Corpo:anatomy,Textura:paint,Moda:fashion,Acessórios:equipment,Movimento:motion,Exportar:exportPage}
+ const inside=tab==='Anatomia'&&!!project.organs?.enabled
+ mat.transparent=inside;mat.opacity=inside?opacity:1;mat.depthWrite=!inside;mat.needsUpdate=true
+ let pages={Criar:create,Corpo:anatomy,Anatomia:internal,Textura:paint,Moda:fashion,Acessórios:equipment,Movimento:motion,Exportar:exportPage}
  for(let k in pages)btn(nav,k,()=>ui(k),workspace===k?'active':'')
  right.replaceChildren();el(right,'h2',workspace);tree();tools();pages[workspace]()
 }
@@ -266,20 +301,52 @@ function move(e,c){
 canvas.addEventListener('pointerdown',e=>start(e,canvas),true)
 canvas.onpointermove=e=>move(e,canvas)
 window.onpointerup=window.onpointercancel=()=>drawing=false
-let busy=false
+let busy=false,photoLayer=false,previous=null,preferred='GPU'
+async function generatePerson(img,texture,device){
+ const source=project,fit=await estimate(img,{...project.p},device)
+ if(source!==project)throw Error('O projeto foi trocado durante a análise.')
+ let l=texture&&fit.segmented?layer('Projeção frontal'):null
+ let pixels=l?projectPhoto(fit,l.c):0
+ previous={params:{...source.p},layer:l,source}
+ project.p=fit.params
+ project.hidden=project.hidden.filter(k=>!['Corpo','Olhos'].includes(k))
+ if(l){active=layers.push(l)-1;mix()}
+ chosen='Corpo';makeBody();ui('Corpo');frame()
+ status('Corpo inteiro · '+fit.device+' · '+fit.seconds.toFixed(2)+' s · '+(fit.segmented?'pose e silhueta':'só pose, sem projeção'))
+ return {device:fit.device,adapter:fit.adapter,time:fit.seconds,params:fit.params,pixels}
+}
+function revertFit(){
+ if(previous?.source!==project)return
+ project.p=previous.params
+ if(previous.layer){layers=layers.filter(l=>l!==previous.layer);if(!layers.length)layers=[layer('Pintura')];active=layers.length-1;history=[];redo=[];mix()}
+ previous=null;makeBody();ui('Corpo');frame()
+}
 async function reference(f){let url=await dataURL(f);await loadImage(url);project.refs[ref]=url;ui('Criar')}
 document.ondragover=e=>e.preventDefault();document.ondrop=e=>{e.preventDefault();let f=e.dataTransfer.files[0];if(f)reference(f)}
 function create(){
- h('Referência principal')
+ h('Corpo inteiro por IA')
+ if(needsPose)btn(row(),'Baixar modelo do Google · 9 MB',()=>send('installPose',''),'primary')
+ note('Use uma vista frontal de uma pessoa em pé, com pés visíveis e braços afastados. Perfis em Corpo.')
+ if(previous?.source===project)btn(row(),'Reverter último ajuste',revertFit)
  select(row(),['Frente','Costas','Esquerda','Direita','Perspectiva','Rosto','Detalhes'],ref,v=>{ref=v;ui()})
  btn(row(),'Adicionar imagem',()=>pick('image/png,image/jpeg,image/webp',reference))
- note('Arraste PNG, JPEG ou WebP para a janela.')
+ note('Arraste PNG, JPEG ou WebP. O processamento é local.')
  if(project.refs[ref]){
  let img=el(right,'img');img.src=project.refs[ref]
+ select(row(),['GPU com alternativa CPU','Somente CPU'],preferred==='GPU'?'GPU com alternativa CPU':'Somente CPU',s=>preferred=s.startsWith('GPU')?'GPU':'CPU')
+ field(right,'Projetar cor frontal · GPU','checkbox',photoLayer,v=>photoLayer=v)
+ btn(row(),busy?'Cancelar processamento':'Gerar personagem 360°',async()=>{
+  if(needsPose)return status('Baixe o modelo de pose no topo do painel Criar.')
+  if(busy)return poseJob.cancel?.()??cancelDepth.abort?.()
+  busy=true;ui();status('Analisando pose e silhueta…')
+  try{await img.decode();await generatePerson(img,photoLayer,preferred)}
+  finally{busy=false;if(workspace==='Criar')ui()}
+ },'primary')
+ note('Atualiza proporções na base com rig. Costas e regiões ocultas vêm da base. A roupa existente pode precisar de ajustes.')
  btn(row(),'Remover imagem',()=>{delete project.refs[ref];ui()})
  h('Profundidade por IA')
  btn(row(),busy?'Cancelar geração':'Gerar relevo 3D',async()=>{
- if(busy)return cancelDepth.abort?.()
+ if(busy)return poseJob.cancel?.()??cancelDepth.abort?.()
  busy=true;ui();status('Calculando profundidade em CPU…')
  try{await img.decode();let src=project,piece=await relief(img);if(src===project)await addItem('Relevo',piece,'glb')}finally{busy=false;if(workspace==='Criar')ui()}
  },'primary')
@@ -288,8 +355,8 @@ function create(){
  h('Motores locais')
  note('Three.js r180 · WebGL 2')
  note('Depth Anything V2 Small · ONNX Runtime 1.22 · CPU · 27 MB')
- btn(row(),'Verificar arquivos',async()=>{for(let f of ['depth.onnx','ort-wasm-simd-threaded.wasm']){let r=await fetch(f);if(!r.ok)throw Error('Ausente: '+f)}status('Pesos e runtime acessíveis')})
- note('Sem integração com Blender ou geração volumétrica.')
+ btn(row(),'Verificar arquivos',async()=>{for(let f of ['pose.task','wasm/vision_wasm_internal.wasm','depth.onnx','ort-wasm-simd-threaded.wasm']){let r=await fetch(f);if(!r.ok)throw Error('Ausente: '+f)}status('Pesos e runtime acessíveis')})
+ note('Pose Landmarker Full · ajuste da base HM08 por IA.')
 }
 let seconds=0
 async function relief(img){
@@ -665,6 +732,34 @@ await addItem('Mochila','data:;base64,AA==','box')
  let disk=await new Promise(resolve=>{chrome.webview.addEventListener('message',e=>resolve(e.data),{once:true});send('read','atlas')})
  await load(disk);assert(save().length>1000&&!!parts.Roupa.isSkinnedMesh&&project.items.length===1&&layers.length===2,'Reabertura do disco')
  try{await load('{}');throw Error('aceitou inválido')}catch(e){assert(e.message.includes('inválido')&&!e.message.includes('aceitou'),'Rejeita arquivo inválido')}
+ await load(JSON.stringify(fresh()))
+ project.refs.Frente=img.src
+ let gl=renderer.getContext(),debug=gl.getExtension('WEBGL_debug_renderer_info')
+ report.push({renderer:debug?gl.getParameter(debug.UNMASKED_RENDERER_WEBGL):'indisponível'})
+ let fit=await generatePerson(img,true,'GPU')
+ report.push(fit)
+ assert(fit.pixels>200&&Object.keys(fit.params).some(k=>fit.params[k]!==profiles.Neutro[k]),'Projeção UV e proporções')
+ await shot('fit')
+ let generated=await binary(root),round=await parse(generated)
+ assert(validate(round).skins===1&&validate(round).maps===1,'Personagem 360 com rig')
+ send('person',(await dataURL(new Blob([generated]))).split(',')[1])
+ revertFit()
+ assert(project.p.ombros===100&&layers.length===1,'Reversão da geração')
+ report.push(await generatePerson(img,false,'CPU'))
+ let blank=document.createElement('canvas');blank.width=blank.height=512
+ let rejected=false
+ try{await estimate(await loadImage(blank.toDataURL()),project.p,'CPU')}catch(e){rejected=e.message.includes('única pessoa')}
+ assert(rejected,'Imagem vazia recusada')
+ let widths=Object.values(profiles).map(p=>{let g=body(p);g.computeBoundingBox();let w=g.boundingBox.max.x;g.dispose();return w})
+ assert(new Set(widths).size===3,'Três perfis distintos')
+ project.organs={enabled:true,hidden:[7],scale:groups.map(()=>100)}
+ makeBody();let organsFile=save();await load(organsFile)
+ assert(parts['Órgãos'].children.length===8&&!parts['Órgãos'].children[7].visible,'Órgãos editáveis persistidos')
+ ui('Anatomia');right.querySelector('button').click();await shot('organs');ui('Exportar')
+ report.push({internal:validate(await parse(await binary(parts['Órgãos'])))})
+ send('anatomy',organsFile)
  send('done',JSON.stringify(report))
 }
 load(JSON.stringify(fresh())).then(()=>test&&check()).catch(fail)
+
+

@@ -1,2 +1,5 @@
 # Pesos
 [Depth Anything V2 Small ONNX quantizado](https://huggingface.co/onnx-community/depth-anything-v2-small) indica Apache 2.0. O [projeto de origem](https://github.com/DepthAnything/Depth-Anything-V2) diferencia o Small de outras versões. Incluído sem modificação local em app/depth.onnx. Texto em docs/Apache-2.0.txt. Não extrapole a licença para pesos maiores. Verifique direitos das entradas e uso das saídas separadamente.
+
+## Pose Landmarker Full
+O pacote de software MediaPipe Tasks Vision tem licença Apache 2.0. Os pesos de pose não acompanham o Git nem o ZIP público. A interface oferece [download direto da variante Full float16 v1 do Google](https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task) para app/pose.task. O SHA-256 esperado é 5134A3AAD27A58B93DA0088D431F366DA362B44E3CCFBE3462B3827A839011B1. Verifique os termos aplicáveis à sua utilização junto ao fornecedor. A revisão não confirmou autorização específica de redistribuição desses pesos.

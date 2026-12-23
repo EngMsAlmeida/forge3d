@@ -1,3 +1,19 @@
+# Testes de integração · 0.2
+
+Suíte executada pelo FORGE3D.exe no notebook com RTX 3050 Laptop de 6 GB. O viewport e o Worker de pose identificaram NVIDIA via ANGLE e Direct3D 11. A análise com pose e máscara levou 3,856 s numa rodada e 0,567 s na rodada final. Em CPU, apenas pontos corporais levaram 0,315 s na rodada final. São tempos de análise da imagem, excluindo montagem do atlas, exportação e interface.
+
+Amostras finais atingiram 895 MiB de soma dos conjuntos de trabalho do host e WebView2 e 318 MiB globais na placa NVIDIA. Não são limites garantidos ou alocação exclusiva do aplicativo. A amostragem pode perder picos. Dados em [results.txt](tests/results.txt), [ram.csv](tests/ram.csv) e [vram.csv](tests/vram.csv).
+
+| Verificação | Evidência |
+| --- | --- |
+| Ajuste corporal | Render próprio frontal como entrada, alteração de parâmetros, 293.358 amostras de pintura UV e reimportação de [person.glb](examples/person.glb) com skin e mapa |
+| Repetição | GPU seguida de CPU na mesma sessão, ajuste revertido e imagem vazia recusada |
+| Perfis | Três larguras distintas na malha com os perfis iniciais |
+| Órgãos | Oito grupos reabertos, um oculto no exemplo, sete visíveis exportados com 49.476 triângulos |
+| Regressão | Persistência no disco, pintura, decalque, relevo, costuras, física, pesos, animações, exportação modular e LOD passaram |
+| Instalação | Processo --verify-install isolado sem pesos baixou o arquivo oficial e retornou código 0. SHA-256 confirmado |
+
+A suíte não mede semelhança com fotografias reais, precisão anatômica ou qualidade da reconstrução de superfícies invisíveis. A seleção de pose não foi validada em outras máquinas. Os registros abaixo são históricos e os arquivos de medição em tests correspondem à rodada mais recente.
 # Testes Windows · 0.1
 O executável da raiz foi aberto no Windows em modo normal, janela FORGE 3D | Character Studio respondendo após 5 s. A suíte --test abriu o mesmo binário com perfil separado e gerou capturas WebView2, examples e tests/results.txt. Os testes chamam funções reais dentro da janela. Não automatizam toda a interação por mouse ou as caixas de diálogo nativas.
 
@@ -14,3 +30,4 @@ O executável da raiz foi aberto no Windows em modo normal, janela FORGE 3D | Ch
 Amostras em tests/ram.csv somam working sets do host e processos WebView2, incluindo possíveis páginas compartilhadas. Máximo observado de 1160 MiB durante a suíte. tests/vram.csv registrou 0 MiB de uso global da NVIDIA nas amostras finais. Não mede memória compartilhada da GPU integrada nem permite atribuir consumo por processo. Inferência em CPU.
 
 Capturas em tests/body.png, paint.png, depth.png, cloth.png e rig.png. A prova inicial indicou alongamento excessivo do tecido. Foram adicionados limites de distância. Revisão visual posterior encontrou influência do braço no quadril e movimento da raiz. Ambos foram corrigidos na pose testada. A contagem de faces degeneradas usa área geométrica e não atesta ausência de interseções.
+
