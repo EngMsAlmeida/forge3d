@@ -2,7 +2,7 @@
 
 **Criação de personagens para Windows x64 com processamento local.** Use uma foto frontal para ajustar um humanoide completo com UV e esqueleto. Pinte a superfície, crie peças de roupa e leve o resultado para outro editor em GLB.
 
-[Baixar para Windows](https://github.com/EngMsAlmeida/forge3d/releases/latest) · [Manual em português](USER_GUIDE.md) · [Testes](TEST_REPORT.md) · [Limitações](KNOWN_LIMITATIONS.md)
+[Versão anterior 0.2 para Windows](https://github.com/EngMsAlmeida/forge3d/releases/tag/v0.2.0) · [Manual em português](USER_GUIDE.md) · [Testes](TEST_REPORT.md) · [Limitações](KNOWN_LIMITATIONS.md)
 
 ![Vista dividida da anatomia em camadas](tests/layers.png)
 
@@ -12,7 +12,7 @@
 
 ## Comece em cinco passos
 
-1. Extraia o ZIP da versão mais recente em uma pasta gravável e abra **FORGE3D.exe**. Mantenha as DLLs e a pasta app ao lado do executável.
+1. Para usar a versão 0.3, clone a branch main em uma pasta gravável e abra **FORGE3D.exe**. Mantenha as DLLs e a pasta app ao lado do executável.
 2. Em **Criar**, use **Baixar modelo do Google** se o modelo de pose estiver ausente. O aplicativo confere o SHA-256 antes da instalação. Só esse download precisa de rede.
 3. Em **Corpo**, escolha um perfil inicial. Em **Criar**, carregue uma vista frontal, em pé, com cabeça e pés visíveis e braços afastados.
 4. Clique em **Gerar personagem 360°**. O modelo estima pontos corporais e silhueta. Algoritmos locais ajustam a base HM08 e preservam o rig. A projeção de cor frontal é opcional. As costas seguem a base. A função não recria a identidade, o cabelo ou as roupas da pessoa.
@@ -41,7 +41,7 @@ npm.cmd ci --ignore-scripts --no-audit
 .\FORGE3D.exe
 ```
 
-A compilação copia o runtime do MediaPipe de node_modules. Para usar o executável sem compilar, baixe o ZIP em Releases. Leia [Compilação](BUILD.md) e [Arquitetura](ARCHITECTURE.md).
+A compilação copia o runtime do MediaPipe de node_modules. O executável 0.3 e as bibliotecas já estão na raiz da branch main. A release v0.2.0 é anterior à anatomia por camadas. Leia [Compilação](BUILD.md) e [Arquitetura](ARCHITECTURE.md).
 
 ## Privacidade e direitos
 
