@@ -256,7 +256,73 @@ function move(e,c){
 canvas.addEventListener('pointerdown',e=>start(e,canvas),true)
 canvas.onpointermove=e=>move(e,canvas)
 window.onpointerup=window.onpointercancel=()=>drawing=false
-function create(){note('Indisponível')}function equipment(){create()}function decodeItem(){}function install(){}function fashion(){note('Indisponível')}function recloth(){}function motion(){note('Indisponível')}function rigBody(){}function clips(){return []}function tick(){}
+let busy=false
+async function reference(f){let url=await dataURL(f);await loadImage(url);project.refs[ref]=url;ui('Criar')}
+document.ondragover=e=>e.preventDefault();document.ondrop=e=>{e.preventDefault();let f=e.dataTransfer.files[0];if(f)reference(f)}
+function create(){
+ h('Referência principal')
+ select(row(),['Frente','Costas','Esquerda','Direita','Perspectiva','Rosto','Detalhes'],ref,v=>{ref=v;ui()})
+ btn(row(),'Adicionar imagem',()=>pick('image/png,image/jpeg,image/webp',reference))
+ note('Arraste PNG, JPEG ou WebP para a janela.')
+ if(project.refs[ref]){
+ let img=el(right,'img');img.src=project.refs[ref]
+ btn(row(),'Remover imagem',()=>{delete project.refs[ref];ui()})
+ h('Profundidade por IA')
+ btn(row(),busy?'Processando…':'Gerar relevo 3D',async()=>{
+ if(busy)return
+ busy=true;status('Calculando profundidade em CPU…')
+ try{await img.decode();let src=project,piece=await relief(img);if(src===project)await addItem('Relevo',piece,'glb')}finally{busy=false}
+ },'primary')
+ }
+ note('Uma vista por vez. O relevo mantém o fundo da foto e não reconstrói costas ou anatomia.')
+ h('Motores locais')
+ note('Three.js r180 · WebGL 2')
+ note('Depth Anything V2 Small · ONNX Runtime 1.22 · CPU · 27 MB')
+ btn(row(),'Verificar arquivos',async()=>{for(let f of ['depth.onnx','ort-wasm-simd-threaded.wasm']){let r=await fetch(f);if(!r.ok)throw Error('Ausente: '+f)}status('Pesos e runtime acessíveis')})
+ note('Sem integração com Blender ou geração volumétrica.')
+}
+let seconds=0
+async function relief(img){
+ let z=await depth(img);seconds=z.seconds
+ let map=new T.Texture(img);map.colorSpace=T.SRGBColorSpace;map.needsUpdate=true
+ let o=new T.Mesh(z.g,new T.MeshStandardMaterial({map,side:T.DoubleSide}));o.name='Relevo'
+ status('Inferência · '+seconds.toFixed(2)+' s')
+ let b=await binary(o);dispose(o);return dataURL(new Blob([b]))
+}
+async function decodeItem(d){
+ if(!/^data:[^,]*;base64,/.test(d.url))throw Error('Recurso externo recusado')
+ let b=await (await fetch(d.url)).arrayBuffer()
+ if(d.type==='obj')return new OBJLoader().parse(new TextDecoder().decode(b))
+ if(d.type==='box')return new T.Mesh(new T.BoxGeometry(.26,.31,.13),new T.MeshStandardMaterial({color:0xcb6430}))
+ let o=await parse(b);validate(o);return o
+}
+function transform(o,d){o.position.fromArray(d.xyz);o.rotation.set(...d.rot.map(x=>x*Math.PI/180));o.scale.set(d.mirror?-d.scale:d.scale,d.scale,d.scale)
+ if(d.color)o.traverse(n=>n.material?.color?.set(d.color))}
+function install(m,d){let o=new T.Group();o.add(m);transform(o,d);put(d.name,o)}
+async function addItem(title,url,type){
+ let d={name:title+' '+(project.items.length+1),type,url,xyz:[0,1,-.21],rot:[0,0,0],scale:1}
+ while(parts[d.name])d.name+=' +'
+ if(type!=='box'&&title!=='Relevo')d.xyz=[0,0,0]
+ let m=await decodeItem(d);validate(m);project.items.push(d);install(m,d);chosen=d.name;ui('Acessórios');frame()
+}
+function equipment(){
+ btn(row(),'Importar GLB, glTF ou OBJ',()=>pick('.glb,.gltf,.obj',async f=>addItem('Modelo',await dataURL(f),f.name.toLowerCase().endsWith('.obj')?'obj':'glb')),'primary')
+ btn(row(),'Adicionar mochila rígida',()=>addItem('Mochila','data:;base64,AA==','box'))
+ note('Use arquivos incorporados. A mochila é uma caixa simples. Selecione o item na cena para ajustar.')
+ let d=project.items.find(v=>v.name===chosen);if(!d)return
+ let o=parts[d.name],apply=()=>transform(o,d)
+ h(d.name)
+ range('Escala',.001,4,d.scale,v=>{d.scale=v;apply()},right,.001)
+ for(let k of ['xyz','rot'])for(let j=0;j<3;j++){
+ let a=k==='xyz'
+ range((a?'Posição · ':'Giro · ')+'XYZ'[j],a?-3:-180,a?3:180,d[k][j],v=>{d[k][j]=v;apply()},right,a?.005:1)
+ }
+ field(right,'Espelhar X','checkbox',d.mirror,v=>{d.mirror=v;apply()})
+ field(right,'Cor','color',d.color||'#ffffff',v=>{d.color=v;apply()})
+ btn(row(),'Duplicar',async()=>{let n=structuredClone(d);do n.name+=' +' ;while(parts[n.name]);let m=await decodeItem(n);project.items.push(n);install(m,n);chosen=n.name;ui()})
+ btn(row(),'Remover',()=>{project.items.splice(project.items.indexOf(d),1);put(d.name);chosen='Corpo';ui()})
+}
+function fashion(){note('Indisponível')}function recloth(){}function motion(){note('Indisponível')}function rigBody(){}function clips(){return []}function tick(){}
 async function check(){
  let report=[],shot=async k=>{await wait(550);send('shot',k);await wait(400)},assert=(b,t)=>{if(!b)throw Error(t);report.push(t)}
  await shot('body')
@@ -275,7 +341,12 @@ async function check(){
  c.width=c.height=atlas.width;x.drawImage(image,0,0)
  assert([p.y,atlas.width-p.y].some(y=>x.getImageData(p.x,y,1,1).data[2]===255),'Pixel GLB')
  report.push(validate(o));send('forge',saved);send('glb',(await dataURL(new Blob([b]))).split(',')[1])
- 
+ ui('Criar');await wait(400)
+ let img=await loadImage(canvas.toDataURL()),url=await relief(img)
+ await addItem('Relevo',url,'glb')
+ let a=parts[chosen];report.push({seconds,depth:validate(a)})
+ send('ai',url.split(',')[1]);skin.visible=parts.Olhos.visible=false;frame(0,1,a);await shot('depth')
+ put(chosen);project.items.pop();skin.visible=parts.Olhos.visible=true;chosen='Corpo';frame()
  send('done',JSON.stringify(report))
 }
 load(JSON.stringify(fresh())).then(()=>test&&check()).catch(fail)
