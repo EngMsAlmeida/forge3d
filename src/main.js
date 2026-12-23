@@ -41,7 +41,7 @@ function frame(x=0,z=1,o=root){
  camera.position.copy(orbit.target).add(new V(x,.025,z).normalize().multiplyScalar(Math.max(v.y,v.x/camera.aspect,v.z,.1)*2.13))
  orbit.update()
 }
-function dispose(o){if(!o)return;o.removeFromParent();o.traverse(m=>{m.geometry?.dispose();if(m.material&&m.material!==mat){if(m.material.map!==tex)m.material.map?.dispose();m.material.dispose?.()}})}
+function dispose(o){if(!o)return;o.removeFromParent();o.traverse(m=>{m.skeleton?.dispose();m.geometry?.dispose();if(m.material&&m.material!==mat){if(m.material.map!==tex)m.material.map?.dispose();m.material.dispose?.()}})}
 function put(name,o){
  dispose(parts[name]);delete parts[name]
  if(o){o.name=name;parts[name]=o;root.add(o);o.visible=!project.hidden.includes(name)}
@@ -126,7 +126,7 @@ function ui(tab=workspace){
  for(let k in pages)btn(nav,k,()=>ui(k),workspace===k?'active':'')
  right.replaceChildren();el(right,'h2',workspace);tree();tools();pages[workspace]()
 }
-const parse=async b=>(await new GLTFLoader().setCrossOrigin('anonymous').parseAsync(b,'')).scene
+const parse=async b=>(await new GLTFLoader(new T.LoadingManager().setURLModifier(u=>{if(!/^(data:|blob:)/.test(u))throw Error('Use GLB ou glTF incorporado');return u})).parseAsync(b,'')).scene
 async function binary(o,binary=true){
  let report=validate(o)
  let file=await new GLTFExporter().parseAsync(o,{binary,onlyVisible:true,animations:clips(o)})
@@ -425,7 +425,91 @@ function simulate(){
  status('Tecido · '+(++steps)+' / 240 passos')
  if(steps>=240)sim=false
  }catch(e){sim=false;fail(e)}
-}function motion(){note('Indisponível')}function rigBody(){}function clips(){return []}function tick(){simulate()}
+}let joints=[],clock=0,speed=1,loop=true,action='Caminhar',prev=0,skeletonShown=false
+const actions=['Caminhar','Correr','Respirar','Atacar']
+function rigBody(){
+ if(helper){helper.removeFromParent();helper.geometry.dispose();helper.material.dispose()}
+ joints=[];clock=0;playing=false
+ let p=project.p
+ function joint(name,parent,x,y,z){
+ let b=new T.Bone();b.name=name
+ let world=deform(p,x,y,z)
+ b.position.copy(world);if(parent>=0){b.position.sub(joints[parent].userData.rest);joints[parent].add(b)}
+ b.userData.rest=world;joints.push(b)
+ }
+ joint('Root',-1,0,-8.1676,0);joint('Pelvis',0,0,.3,.1);joint('Spine',1,0,1.5,.1);joint('Chest',2,0,3.6,.1);joint('Neck',3,0,5.8,.2);joint('Head',4,0,6.55,.4)
+ for(let s of [-1,1]){
+ let suffix=s<0?'_R':'_L',i=joints.length
+ joint('Thigh'+suffix,1,s*1.05,.05,.15);joint('Shin'+suffix,i,s*1.58,-3.69,.32);joint('Foot'+suffix,i+1,s*2.2,-7.45,0)
+ joint('Arm'+suffix,3,s*1.8,5,.1);joint('Forearm'+suffix,i+3,s*3.55,3.1,.46);joint('Hand'+suffix,i+4,s*4.35,2,1.85)
+ }
+ let g=skin.geometry,indices=[],weights=[],a=g.attributes.position
+ let height=joints[1].userData.rest.y,scale=p.altura/1665.89
+ function add(i,j,t){t=T.MathUtils.smoothstep(t,0,1);indices.push(i,j,0,0);weights.push(1-t,t,0,0)}
+ for(let k=0;k<a.count;k++){
+ let x=a.getX(k)/scale,y=(a.getY(k)-height)/scale+.3,z=a.getZ(k)/scale,id=x<0?6:12
+ if(y<.5){
+ let knee=(joints[id+1].userData.rest.y-height)/scale+.3,foot=(joints[id+2].userData.rest.y-height)/scale+.3
+ if(y>knee+1)add(1,id,(.5-y)/1.7)
+ else if(y>foot+1)add(id,id+1,(knee+.7-y)/1.4)
+ else add(id+1,id+2,(foot+.5-y))
+ }else if(Math.abs(x)>1.6&&y<5.65){
+ let r=Math.abs(x)/(p.ombros/100),dist=Math.hypot(r-1.8,5-y,z-.1)
+ if(r<2.55&&y>3.3)add(3,id+3,(r-1.62)/.86)
+ else if(dist<3.2)add(id+3,id+4,(dist-2.1)/1.1)
+ else add(id+4,id+5,(dist-3.8)/.8)
+ }else if(y<2)add(1,2,y-.6)
+ else if(y<5)add(2,3,(y-2)/1.7)
+ else if(y<6)add(3,4,y-5)
+ else add(4,5,(y-6)*1.5)
+ }
+ g.setAttribute('skinIndex',new T.Uint16BufferAttribute(indices,4));g.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4))
+ let m=new T.SkinnedMesh(g,mat);skin.geometry=null;put('Corpo',m);skin=m
+ skin.add(joints[0]);skin.bind(new T.Skeleton(joints))
+ helper=new T.SkeletonHelper(skin);helper.material.depthTest=false;helper.renderOrder=4;helper.visible=skeletonShown;scene.add(helper)
+}
+function angle(i,t,name){
+ let u=Math.sin(t*Math.PI*2)*(i>=12?-1:1),k=(i-6)%6
+ if(name==='Atacar')return i===9?-1.25*(1-Math.cos(t*Math.PI*2)):i===10?-.45:0
+ if(name==='Respirar')return k===3?.05*u:0
+ let power=name==='Correr'?.68:.37
+ return k===0?power*u:k===1?power*Math.max(0,-u)*1.4:k===3?-power*u:k===4?-power*(.6+.5*u):0
+}
+function pose(t){
+ clock=t
+ joints.forEach((b,i)=>b.rotation.x=angle(i,t,action))
+ skin.updateMatrixWorld(true);skin.boundingSphere=null
+ if($('#timeline'))$('#timeline').value=t
+}
+function clips(o){
+ if(!(o===root||o===skin)||!skin.visible)return []
+ return actions.map(name=>{
+ let tracks=[]
+ joints.forEach((b,i)=>{
+ if(i<6)return
+ let times=[],values=[]
+ for(let j=0;j<=30;j++){times.push(j/30);values.push(...new T.Quaternion().setFromAxisAngle(new V(1,0,0),angle(i,j/30,name)).toArray())}
+ tracks.push(new T.QuaternionKeyframeTrack(b.name+'.quaternion',times,values))
+ })
+ return new T.AnimationClip(name,1,tracks)
+ })
+}
+function tick(now){
+ simulate()
+ if(playing){let t=clock+Math.min(.05,(now-prev)/1000)*speed;if(t>=1&&!loop){playing=false;t=1}pose(t>1?t%1:t)}
+ prev=now
+}
+function motion(){
+ h('Rig · 18 ossos')
+ field(right,'Mostrar esqueleto','checkbox',skeletonShown,v=>skeletonShown=helper.visible=v)
+ select(row(),actions,action,v=>{action=v;pose(0)})
+ let r=row()
+ btn(r,'Tocar',()=>playing=true,'primary');btn(r,'Pausar',()=>playing=false);btn(r,'Parar',()=>{playing=false;clock=0;joints.forEach(b=>b.rotation.x=0);ui()})
+ range('Velocidade',.1,2,speed,v=>speed=v,right,.1)
+ range('Tempo · s',0,1,clock,v=>{playing=false;pose(v)},right,.001).id='timeline'
+ field(right,'Repetir','checkbox',loop,v=>loop=v)
+ note('Ciclos experimentais aplicados ao corpo. Roupa e acessórios ficam estáticos. Confira ombros e joelhos antes de usar em jogos.')
+}
 async function check(){
  let report=[],shot=async k=>{await wait(550);send('shot',k);await wait(400)},assert=(b,t)=>{if(!b)throw Error(t);report.push(t)}
  await shot('body')
@@ -459,6 +543,22 @@ ui('Moda');right.querySelector('button').click()
  report.push({orig,final});await load(save());assert(parts.Roupa.geometry.attributes.position.getY(504)===final,'Persistência simulação')
  ui('Moda');await shot('cloth')
  send('cloth',(await dataURL(new Blob([await binary(parts.Roupa)]))).split(',')[1])
+await addItem('Mochila','data:;base64,AA==','box')
+ let gear=parts[chosen]
+ let v=new V(),v2=new V(),max=0
+ skin.updateMatrixWorld(true)
+ let before=Array.from({length:1000},(_,i)=>skin.getVertexPosition(i*12,new V()))
+ pose(.25)
+ before.forEach((p,i)=>max=Math.max(max,p.distanceTo(skin.getVertexPosition(i*12,v))))
+ assert(max>.04,'Deformação por ossos');report.push({max})
+ pose(0);ui('Movimento');helper.visible=true;await shot('rig');helper.visible=false
+ for(let [k,m] of [['skin',skin],['gear',gear],['glb',root]]){
+ let out=await binary(m),read=await new GLTFLoader().parseAsync(out,'')
+ if(m!==gear)assert(read.animations.length===4&&validate(read.scene).skins===1,'Clipes e skin '+k)
+ report.push(validate(read.scene));send(k,(await dataURL(new Blob([out]))).split(',')[1])
+ }
+ let full=save();await load(full);assert(!!parts.Roupa&&project.items.length===1,'Projeto completo');send('forge',full)
+ try{await load('{}');throw Error('aceitou inválido')}catch(e){assert(e.message.includes('inválido')&&!e.message.includes('aceitou'),'Rejeita arquivo inválido')}
  send('done',JSON.stringify(report))
 }
 load(JSON.stringify(fresh())).then(()=>test&&check()).catch(fail)

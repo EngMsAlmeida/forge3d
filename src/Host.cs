@@ -32,7 +32,7 @@ class Host:Form {
  var v=a.TryGetWebMessageAsString().Split(new[]{'|'},2);
  switch(v[0]){
  case "shot":
- if(v[1]=="body"||v[1]=="paint"||v[1]=="cloth"||v[1]=="depth")
+ if(v[1]=="rig"||v[1]=="body"||v[1]=="paint"||v[1]=="cloth"||v[1]=="depth")
  using(var f=File.Create("tests/"+v[1]+".png"))await w.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,f);
  break;
  case "forge":File.WriteAllText("examples/Atlas.forge",v[1]);break;
@@ -46,3 +46,4 @@ class Host:Form {
  }catch(Exception ex){if(test)File.WriteAllText("tests/error.txt",ex.ToString());else MessageBox.Show("Confira o WebView2 e a pasta app.\n"+ex.Message);Close();}
  }
 }
+

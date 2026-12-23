@@ -7,3 +7,4 @@ Fase 3 · Pintura UV, camadas e GLB com decalque
 Fase 4 · Inferência CPU em render do avatar e reimportação do relevo
 Fase 5 · Dois painéis, costuras e ida e volta de SVG e DXF
 Fase 6 · Simulação Verlet com restrições e persistência do tecido
+Fase 7 · Rig corporal, quatro ciclos e peças independentes
