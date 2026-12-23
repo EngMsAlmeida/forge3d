@@ -8,3 +8,4 @@ Fase 4 · Inferência CPU em render do avatar e reimportação do relevo
 Fase 5 · Dois painéis, costuras e ida e volta de SVG e DXF
 Fase 6 · Simulação Verlet com restrições e persistência do tecido
 Fase 7 · Rig corporal, quatro ciclos e peças independentes
+Fase 8 · Exportação modular e redução por células. Revisar movimento da raiz e interseções

@@ -41,7 +41,7 @@ function frame(x=0,z=1,o=root){
  camera.position.copy(orbit.target).add(new V(x,.025,z).normalize().multiplyScalar(Math.max(v.y,v.x/camera.aspect,v.z,.1)*2.13))
  orbit.update()
 }
-function dispose(o){if(!o)return;o.removeFromParent();o.traverse(m=>{m.skeleton?.dispose();m.geometry?.dispose();if(m.material&&m.material!==mat){if(m.material.map!==tex)m.material.map?.dispose();m.material.dispose?.()}})}
+function dispose(o){if(!o)return;o.removeFromParent();o.traverse(m=>{if(m.skeleton&&m!==parts.Roupa)m.skeleton.dispose();m.geometry?.dispose();if(m.material&&m.material!==mat){if(m.material.map!==tex)m.material.map?.dispose();m.material.dispose?.()}})}
 function put(name,o){
  dispose(parts[name]);delete parts[name]
  if(o){o.name=name;parts[name]=o;root.add(o);o.visible=!project.hidden.includes(name)}
@@ -60,7 +60,7 @@ function makeBody(){
  iris.position.z=.008*p.altura/175;eye.add(iris);eyes.add(eye)
  }
  put('Olhos',eyes)
- rigBody()
+ rigBody();if(project.dress?.bound&&parts.Roupa)recloth()
 }
 function layer(name){let c=document.createElement('canvas');c.width=c.height=project.resolution;return {name,c,alpha:100,on:true,blend:'source-over'}}
 function mix(){
@@ -97,7 +97,7 @@ function tree(){
  range('Luz principal',0,5,key.intensity,v=>key.intensity=v,left,.1)
  h('Projeto',left)
  btn(row(left),'Salvar como…',$('#save').onclick)
- if(localStorage.getItem('auto'))btn(row(left),'Recuperar cópia',()=>load(localStorage.getItem('auto')))
+ if(!test)btn(row(left),'Recuperar cópia',()=>localStorage.getItem('auto')?load(localStorage.getItem('auto')):status('Sem recuperação disponível'))
  note('Escala em metros · Y para cima',left)
  stats()
 }
@@ -128,6 +128,8 @@ function ui(tab=workspace){
 }
 const parse=async b=>(await new GLTFLoader(new T.LoadingManager().setURLModifier(u=>{if(!/^(data:|blob:)/.test(u))throw Error('Use GLB ou glTF incorporado');return u})).parseAsync(b,'')).scene
 async function binary(o,binary=true){
+ if(o===parts.Roupa&&o.isSkinnedMesh)o=independentDress()
+ else if(o===root&&!skin.visible&&parts.Roupa?.isSkinnedMesh&&parts.Roupa.visible)throw Error('Selecione Roupa para exportar sem o corpo')
  let report=validate(o)
  let file=await new GLTFExporter().parseAsync(o,{binary,onlyVisible:true,animations:clips(o)})
  if(binary){let check=await parse(file),r=validate(check);dispose(check);if(r.tris!==report.tris||r.maps<report.maps)throw Error('Falha na validação do GLB');status('GLB verificado · '+r.tris+' triângulos · '+r.maps+' mapas')}
@@ -144,7 +146,7 @@ function exportPage(){
  btn(row(),'glTF incorporado',async()=>download(target+'.gltf',JSON.stringify(await binary(obj(),false))))
  btn(row(),'OBJ · geometria',()=>download(target+'.obj',new OBJExporter().parse(obj())))
  btn(row(),'Cor corporal · PNG',()=>atlas.toBlob(b=>download('Cor.png',b)))
- note('O GLB passa por reimportação em memória. Confira encaixes e deformações no destino.')
+ note('O GLB passa por reimportação em memória. Confira encaixes e deformações no destino.');lodUI()
 }
 const wire=new T.MeshBasicMaterial({wireframe:true,color:0xffb560}),norm=new T.MeshNormalMaterial(),solid=new T.MeshStandardMaterial()
 function render(now){
@@ -331,7 +333,7 @@ function recloth(){
  cloth=garment(d.pattern,d.seams,d.top/1000,d.length/1000,d.stiff)
  let m=new T.Mesh(cloth.g,new T.MeshStandardMaterial({color:d.color,side:T.DoubleSide,roughness:d.rough}))
  if(d.baked?.length===cloth.g.attributes.position.array.length){cloth.g.attributes.position.array.set(d.baked);cloth.g.computeVertexNormals()}
- put('Roupa',m)
+ put('Roupa',m);if(d.bound)bindDress()
 }
 function patternPoints(p,l){
  let a=p.map((w,i)=>[(1150+w)/2,l*i/(p.length-1)])
@@ -373,7 +375,7 @@ function fashion(){
  btn(r,title,()=>{project.dress={pattern:[profile,profile.slice()],seams:[true,true],length,top,color:'#147f8e',rough:.75,gravity:9.8,stiff:.86};recloth();chosen='Roupa';ui()})
  }
  if(!d)return note('Escolha uma base e arraste os nós dos dois painéis. O topo é fixado na altura indicada.')
- function change(){delete d.baked;recloth();draw()}
+ function change(){delete d.baked;d.bound=false;recloth();draw()}
  h('Molde · mm');select(row(),['Frente','Costas'],panel?'Costas':'Frente',v=>{panel=+(v==='Costas');ui()})
  let p=d.pattern[panel],c=el(right,'canvas'),x=c.getContext('2d'),drag=-1,info=note('')
  c.width=575;c.height=520
@@ -414,7 +416,7 @@ function physics(d,change){
  range('Rigidez',.15,1,d.stiff,v=>{d.stiff=v;change()},right,.01)
  range('Gravidade',0,15,d.gravity,v=>d.gravity=v,right,.1)
  let r=row()
- btn(r,'Simular',()=>{steps=0;sim=true},'primary');btn(r,'Pausar',()=>sim=false);btn(r,'Reiniciar',change)
+ btn(r,'Simular',()=>{if(d.bound){d.bound=false;recloth()}steps=0;sim=true},'primary');btn(r,'Pausar',()=>sim=false);btn(r,'Reiniciar',change)
 }
 function simulate(){
  if(!sim||!cloth)return
@@ -482,7 +484,7 @@ function pose(t){
  if($('#timeline'))$('#timeline').value=t
 }
 function clips(o){
- if(!(o===root||o===skin)||!skin.visible)return []
+ if(!o.isSkinnedMesh&&(o!==root||!skin.visible))return [];if(!o.isSkinnedMesh&&o!==root)return [];if(o.isSkinnedMesh&&!['Corpo','Roupa'].includes(o.name))return []
  return actions.map(name=>{
  let tracks=[]
  joints.forEach((b,i)=>{
@@ -508,8 +510,77 @@ function motion(){
  range('Velocidade',.1,2,speed,v=>speed=v,right,.1)
  range('Tempo · s',0,1,clock,v=>{playing=false;pose(v)},right,.001).id='timeline'
  field(right,'Repetir','checkbox',loop,v=>loop=v)
- note('Ciclos experimentais aplicados ao corpo. Roupa e acessórios ficam estáticos. Confira ombros e joelhos antes de usar em jogos.')
+ if(parts.Roupa)btn(row(),project.dress.bound?'Desvincular roupa':'Transferir pesos à roupa',()=>{sim=false;if(project.dress.bound){project.dress.bound=false;recloth()}else bindDress();ui()})
+ note('Pesos experimentais pelo vértice mais próximo. Acessórios estáticos. Confira ombros, joelhos e dobras.')
+}function bindDress(){
+ let o=parts.Roupa
+ if(!o||o.isSkinnedMesh)return
+ let g=o.geometry,a=g.attributes.position,src=skin.geometry.attributes,indices=[],weights=[]
+ for(let i=0;i<a.count;i++){
+ let x=a.getX(i),y=a.getY(i),z=a.getZ(i),nearest=0,min=Infinity,b=src.position.array
+ for(let j=0;j<b.length;j+=3){
+ let dy=b[j+1]-y;if(dy*dy>=min)continue
+ let d=(b[j]-x)**2+dy*dy+(b[j+2]-z)**2
+ if(d<min){nearest=j/3;min=d}
+ }
+ for(let k=0;k<4;k++){
+ indices.push(src.skinIndex.array[4*nearest+k]);weights.push(src.skinWeight.array[4*nearest+k])
+ }
+ }
+ let m=new T.SkinnedMesh(g,o.material)
+ g.setAttribute('skinIndex',new T.Uint16BufferAttribute(indices,4));g.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4))
+ m.bind(skin.skeleton,new T.Matrix4())
+ o.removeFromParent();delete parts.Roupa;put('Roupa',m)
+ project.dress.bound=true
 }
+function independentDress(){
+ let o=parts.Roupa,m=new T.SkinnedMesh(o.geometry,o.material),b=joints[0].clone(),bones=[]
+ b.traverse(n=>bones.push(n))
+ m.add(b);m.name='Roupa'
+ m.bind(new T.Skeleton(joints.map(j=>bones.find(n=>n.name===j.name)),skin.skeleton.boneInverses.map(i=>i.clone())),new T.Matrix4())
+ return m
+}
+function optimize(cell){
+ let g=skin.geometry,idx=g.index.array,p=g.attributes.position,u=g.attributes.uv,groups=new Map(),ids=[],map=[],out=[]
+ for(let i=0;i<p.count;i++){
+ let key=[p.getX(i),p.getY(i),p.getZ(i)].map(x=>Math.round(x/cell)).concat(Math.floor(u.getX(i)*40),Math.floor(u.getY(i)*40),g.attributes.skinIndex.getX(i)).join('/')
+ if(!groups.has(key)){groups.set(key,ids.length);ids.push(i)}
+ map[i]=groups.get(key)
+ }
+ let seen=new Set()
+ for(let i=0;i<idx.length;i+=3){
+ let f=[map[idx[i]],map[idx[i+1]],map[idx[i+2]]],key=f.slice().sort((a,b)=>a-b).join(',')
+ if(new Set(f).size===3&&!seen.has(key)){seen.add(key);out.push(...f)}
+ }
+ let dst=new T.BufferGeometry()
+ for(let [k,a] of Object.entries(g.attributes)){
+ let data=new a.array.constructor(ids.length*a.itemSize)
+ ids.forEach((v,i)=>data.set(a.array.subarray(v*a.itemSize,(v+1)*a.itemSize),i*a.itemSize))
+ dst.setAttribute(k,new T.BufferAttribute(data,a.itemSize))
+ }
+ dst.setIndex(out);dst.computeVertexNormals()
+ let m=independentBody(dst)
+ return m
+}
+function independentBody(g){
+ let m=new T.SkinnedMesh(g,mat),b=joints[0].clone(),bones=[]
+ b.traverse(n=>bones.push(n));m.add(b);m.name='Corpo'
+ m.bind(new T.Skeleton(joints.map(j=>bones.find(n=>n.name===j.name)),skin.skeleton.boneInverses.map(i=>i.clone())),new T.Matrix4())
+ return m
+}
+function lodUI(){
+ h('Redução · só corpo')
+ let cell=8
+ range('Célula · mm',2,25,cell,v=>cell=v)
+ note('Agrupa vértices próximos. Pode abrir costuras ou perder detalhes. O original é preservado.')
+ btn(row(),'Gerar cópia GLB reduzida',async()=>{
+ let m=optimize(cell/1000),n=validate(m),b=await binary(m)
+ note('Corpo · '+validate(skin).tris+' → '+n.tris+' triângulos, '+n.flat+' degenerados')
+ m.skeleton.dispose();m.geometry.dispose()
+ await download('Corpo-LOD.glb',b)
+ })
+}
+
 async function check(){
  let report=[],shot=async k=>{await wait(550);send('shot',k);await wait(400)},assert=(b,t)=>{if(!b)throw Error(t);report.push(t)}
  await shot('body')
@@ -548,15 +619,20 @@ await addItem('Mochila','data:;base64,AA==','box')
  let v=new V(),v2=new V(),max=0
  skin.updateMatrixWorld(true)
  let before=Array.from({length:1000},(_,i)=>skin.getVertexPosition(i*12,new V()))
+ bindDress()
+ let skirt=parts.Roupa,basePoint=skirt.getVertexPosition(1302,new V())
  pose(.25)
+ assert(basePoint.distanceTo(skirt.getVertexPosition(1302,new V()))>.005,'Peso no tecido')
+ let dressRead=await parse(await binary(skirt));assert(validate(dressRead).skins===1,'Rig independente da roupa')
  before.forEach((p,i)=>max=Math.max(max,p.distanceTo(skin.getVertexPosition(i*12,v))))
  assert(max>.04,'Deformação por ossos');report.push({max})
- pose(0);ui('Movimento');helper.visible=true;await shot('rig');helper.visible=false
- for(let [k,m] of [['skin',skin],['gear',gear],['glb',root]]){
+ ui('Movimento');helper.visible=true;await shot('rig');helper.visible=false;pose(0)
+ for(let [k,m] of [['skin',skin],['cloth',skirt],['gear',gear],['glb',root]]){
  let out=await binary(m),read=await new GLTFLoader().parseAsync(out,'')
- if(m!==gear)assert(read.animations.length===4&&validate(read.scene).skins===1,'Clipes e skin '+k)
+ if(m!==gear)assert(read.animations.length===4&&validate(read.scene).skins===(m===root?2:1),'Clipes e skin '+k)
  report.push(validate(read.scene));send(k,(await dataURL(new Blob([out]))).split(',')[1])
  }
+ let lod=optimize(.012);let lodRead=await parse(await binary(lod));report.push({lod:validate(lodRead)})
  let full=save();await load(full);assert(!!parts.Roupa&&project.items.length===1,'Projeto completo');send('forge',full)
  try{await load('{}');throw Error('aceitou inválido')}catch(e){assert(e.message.includes('inválido')&&!e.message.includes('aceitou'),'Rejeita arquivo inválido')}
  send('done',JSON.stringify(report))
