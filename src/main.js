@@ -322,7 +322,92 @@ function equipment(){
  btn(row(),'Duplicar',async()=>{let n=structuredClone(d);do n.name+=' +' ;while(parts[n.name]);let m=await decodeItem(n);project.items.push(n);install(m,n);chosen=n.name;ui()})
  btn(row(),'Remover',()=>{project.items.splice(project.items.indexOf(d),1);put(d.name);chosen='Corpo';ui()})
 }
-function fashion(){note('Indisponível')}function recloth(){}function motion(){note('Indisponível')}function rigBody(){}function clips(){return []}function tick(){}
+let panel=0
+function recloth(){
+ sim=false
+ let d=project.dress
+ if(!d){put('Roupa');cloth=null;return}
+ if(!d.pattern.every(p=>p.length>=2&&p.length<=24&&p.every(w=>w>=300&&w<=1150)))throw Error('Largura do painel fora de 300–1150 mm')
+ cloth=garment(d.pattern,d.seams,d.top/1000,d.length/1000,d.stiff)
+ let m=new T.Mesh(cloth.g,new T.MeshStandardMaterial({color:d.color,side:T.DoubleSide,roughness:d.rough}))
+ if(d.baked?.length===cloth.g.attributes.position.array.length){cloth.g.attributes.position.array.set(d.baked);cloth.g.computeVertexNormals()}
+ put('Roupa',m)
+}
+function patternPoints(p,l){
+ let a=p.map((w,i)=>[(1150+w)/2,l*i/(p.length-1)])
+ return a.concat(a.slice().reverse().map(([x,y])=>[1150-x,y]))
+}
+function importPattern(txt,svg){
+ let points=[]
+ if(svg){
+ let doc=new DOMParser().parseFromString(txt,'image/svg+xml'),poly=doc.querySelector('polygon')
+ if(!poly||doc.querySelector('[transform]'))throw Error('Use polygon SVG simples em mm')
+ let a=poly.getAttribute('points').trim().split(/[ ,\s]+/).map(Number)
+ for(let i=0;i<a.length;i+=2)points.push(a.slice(i,i+2))
+ }else{
+ let a=txt.trim().split(/\r?\n/).map(s=>s.trim()),on=false
+ for(let i=0;i<a.length;i+=2){
+ if(a[i]==='0'){if(on)break;on=a[i+1]==='LWPOLYLINE'}
+ if(on&&a[i]==='70'&&!(+a[i+1]&1))throw Error('Feche o contorno')
+ if(on&&a[i]==='10')points.push([+a[i+1]])
+ if(on&&a[i]==='20')points.at(-1).push(-a[i+1])
+ }
+ }
+ let levels=[...new Set(points.map(p=>p[1]))].sort((a,b)=>a-b),l=levels.at(-1)-levels[0],center
+ if(!(l>=150&&l<=950&&levels.length>=2&&levels.length<=24))throw Error('Altura ou nós inválidos')
+ let pattern=levels.map((y,i)=>{
+ let xs=points.filter(p=>p[1]===y).map(p=>p[0]),w=Math.abs(xs[0]-xs[1])
+ center??=xs[0]+xs[1]
+ if(xs.length!==2||Math.abs(xs[0]+xs[1]-center)>.05||Math.abs(y-levels[0]-l*i/(levels.length-1))>.05||!(w>=300&&w<=1150))throw Error('Use larguras simétricas e níveis equidistantes')
+ return w})
+ return {pattern,l}
+}
+function cutFile(d,svg){
+ let points=patternPoints(d.pattern[panel],d.length)
+ return svg?'<svg xmlns="http://www.w3.org/2000/svg" width="1150mm" height="'+d.length+'mm" viewBox="0 0 1150 '+d.length+'"><polygon fill="none" stroke="black" points="'+points.join(' ')+'"/></svg>':
+ ['0','SECTION','2','HEADER','9','$INSUNITS',70,4,0,'ENDSEC',0,'SECTION',2,'ENTITIES',0,'LWPOLYLINE',100,'AcDbEntity',8,0,100,'AcDbPolyline',90,points.length,70,1,...points.flatMap(([x,y])=>[10,x,20,-y]),0,'ENDSEC',0,'EOF'].join('\n')
+}
+function fashion(){
+ let r=row(),d=project.dress
+ for(let [title,profile,length,top] of [['Saia',[570,710,755,840],420,1050],['Túnica',[740,670,720,800],650,1340],['Reto',[720,720,720],350,1060]]){
+ btn(r,title,()=>{project.dress={pattern:[profile,profile.slice()],seams:[true,true],length,top,color:'#147f8e',rough:.75,gravity:9.8,stiff:.86};recloth();chosen='Roupa';ui()})
+ }
+ if(!d)return note('Escolha uma base e arraste os nós dos dois painéis. O topo é fixado na altura indicada.')
+ function change(){delete d.baked;recloth();draw()}
+ h('Molde · mm');select(row(),['Frente','Costas'],panel?'Costas':'Frente',v=>{panel=+(v==='Costas');ui()})
+ let p=d.pattern[panel],c=el(right,'canvas'),x=c.getContext('2d'),drag=-1,info=note('')
+ c.width=575;c.height=520
+ function draw(){
+ x.fillStyle='#181a1f';x.fillRect(0,0,575,520);x.strokeStyle='#31353b'
+ for(let i=0;i<600;i+=25){x.strokeRect(i,0,1,520);x.strokeRect(0,i,575,1)}
+ let pts=patternPoints(p,d.length).map(([u,v])=>[u/2,20+v/2])
+ x.beginPath();pts.forEach(a=>x.lineTo(...a));x.closePath();x.fillStyle=d.color+'77';x.fill();x.strokeStyle='#f3f4f5';x.lineWidth=2;x.stroke()
+ for(let j=0;j<2;j++)if(d.seams[1-j]){
+ x.beginPath();pts.slice(j*p.length,(j+1)*p.length).forEach(a=>x.lineTo(...a));x.strokeStyle='#ffad4b';x.lineWidth=5;x.stroke()}
+ pts.forEach(([a,b])=>{x.fillStyle='#fff';x.fillRect(a-7,b-7,14,14)})
+ info.textContent='Larguras · '+p.map(Math.round).join(' / ')+' mm'
+ }
+ draw()
+ c.onpointerdown=e=>{drag=Math.max(0,Math.min(p.length-1,Math.round((e.offsetY*c.height/c.clientHeight-20)*2/d.length*(p.length-1))));c.setPointerCapture(e.pointerId)}
+ c.onpointermove=e=>{if(drag<0)return;p[drag]=Math.max(300,Math.min(1150,Math.round(Math.abs(e.offsetX*c.width/c.clientWidth-287.5)*4/5)*5));change()}
+ c.onlostpointercapture=c.onpointerup=()=>drag=-1
+ r=row()
+ if(p.length<24)btn(r,'+ Nó',()=>{p.push(p.at(-1));change();ui()})
+ if(p.length>2)btn(r,'− Nó',()=>{p.pop();change();ui()})
+ btn(r,'Espelhar painel',()=>{d.pattern[1-panel]=p.slice();change()})
+ range('Comprimento',150,950,d.length,v=>{d.length=v;change()})
+ range('Altura do topo',400,1550,d.top,v=>{d.top=v;change()})
+ for(let i of [0,1])field(right,'Costura '+(i?'direita':'esquerda'),'checkbox',d.seams[i],v=>{d.seams[i]=v;change()})
+ field(right,'Tecido','color',d.color,v=>{d.color=v;parts.Roupa.material.color.set(v);draw()})
+ range('Rugosidade',0,1,d.rough,v=>parts.Roupa.material.roughness=d.rough=v,right,.01)
+ h('Intercâmbio · painel atual')
+ r=row();for(let ext of ['svg','dxf'])btn(r,ext.toUpperCase(),()=>download('Painel.'+ext,cutFile(d,ext==='svg')))
+ btn(row(),'Importar SVG ou DXF',()=>pick('.svg,.dxf',async f=>{let z=importPattern(await f.text(),/svg$/i.test(f.name));d.pattern[panel]=z.pattern;d.length=z.l;change();ui()}))
+ note('Apenas polígono simétrico em mm com níveis equidistantes. A altura é compartilhada.')
+ physics(d,change)
+ btn(row(),'Excluir roupa',()=>{delete project.dress;recloth();chosen='Corpo';ui()})
+}
+function simulate(){}function physics(){note("Simulação em desenvolvimento")}function motion(){note('Indisponível')}function rigBody(){}function clips(){return []}function tick(){simulate()}
 async function check(){
  let report=[],shot=async k=>{await wait(550);send('shot',k);await wait(400)},assert=(b,t)=>{if(!b)throw Error(t);report.push(t)}
  await shot('body')
@@ -347,6 +432,10 @@ async function check(){
  let a=parts[chosen];report.push({seconds,depth:validate(a)})
  send('ai',url.split(',')[1]);skin.visible=parts.Olhos.visible=false;frame(0,1,a);await shot('depth')
  put(chosen);project.items.pop();skin.visible=parts.Olhos.visible=true;chosen='Corpo';frame()
+ui('Moda');right.querySelector('button').click()
+ let d=project.dress;d.pattern[0][1]=735;recloth()
+ for(let svg of [true,false])assert(importPattern(cutFile(d,svg),svg).pattern[1]===735,'Molde '+(svg?'SVG':'DXF'))
+ report.push(validate(parts.Roupa))
  send('done',JSON.stringify(report))
 }
 load(JSON.stringify(fresh())).then(()=>test&&check()).catch(fail)

@@ -1,0 +1,1 @@
+["Deformação","Raycast UV","Camadas e decalque","Pixel GLB",{"tris":30116,"vertices":16489,"flat":0,"maps":1,"missing":0,"skins":0},{"seconds":5.107200000000186,"depth":{"tris":45000,"vertices":22801,"flat":0,"maps":1,"missing":0,"skins":0}},"Molde SVG","Molde DXF",{"tris":2496,"vertices":1350,"flat":0,"maps":0,"missing":0,"skins":0}]

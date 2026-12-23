@@ -5,3 +5,4 @@ Fase 1 aprovada em tests/proof.txt. GLB HM08, mudança de ombros, pixel, tecido 
 Fase 2 · Abertura, viewport e ciclo em memória de parâmetros e GLB com olhos aprovados. Abas adicionais em desenvolvimento.
 Fase 3 · Pintura UV, camadas e GLB com decalque
 Fase 4 · Inferência CPU em render do avatar e reimportação do relevo
+Fase 5 · Dois painéis, costuras e ida e volta de SVG e DXF
