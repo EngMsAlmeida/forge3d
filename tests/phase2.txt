@@ -1,0 +1,1 @@
+{"tris":30116,"vertices":16489,"flat":0,"maps":1,"missing":0,"skins":0}
