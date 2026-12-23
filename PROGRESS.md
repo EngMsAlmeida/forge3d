@@ -1,3 +1,4 @@
 # Fase 0
 Windows x64, i5-13450HX, 15,69 GiB utilizáveis (4,21 livres), RTX 3050 Laptop 6144 MiB (5777 livres), driver 621.47, CUDA anunciada pelo driver 13.5. SSD C com cerca de 549 GiB livres. Node 26.13.1, Git 2.56.1, SDK .NET 7 e 10 e csc Framework. Blender, cl, gcc e Python funcional não encontrados no PATH. Acesso npm e NuGet confirmado fora do sandbox.
 Janela WinForms x64 e WebView2, Three.js local, HM08 CC0 e ONNX WASM em CPU. Sem servidor.
+Fase 1 aprovada em tests/proof.txt. GLB HM08, mudança de ombros, pixel, tecido com gravidade e inferência ONNX em figura sintética. O alongamento do tecido exigiu limites adicionais.

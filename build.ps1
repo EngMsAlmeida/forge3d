@@ -8,7 +8,9 @@ Copy-Item w/LICENSE.txt docs/WebView2.txt
 Copy-Item w/NOTICE.txt docs/WebView2-NOTICE.txt
 Copy-Item node_modules/three/LICENSE docs/Three.txt
 Copy-Item node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm,node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.mjs,node_modules/onnxruntime-web/dist/ort.wasm.min.js app
-node_modules\.bin\esbuild.cmd src/main.js --bundle --minify --outfile=app/index.js
+node_modules\.bin\esbuild.cmd src/main.js --loader:.obj=text --bundle --minify --outfile=app/index.js
 if($LASTEXITCODE){throw "JS"}
-& "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /out:FORGE3D.exe /r:Microsoft.Web.WebView2.Core.dll /r:Microsoft.Web.WebView2.WinForms.dll src/Host.cs
+& "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /out:FORGE3D.exe /r:Microsoft.Web.WebView2.Core.dll /r:Microsoft.Web.WebView2.WinForms.dll /codepage:65001 src\Host.cs
 if($LASTEXITCODE){throw "C#"}
+
+
