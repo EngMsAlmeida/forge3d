@@ -34,7 +34,7 @@ class Host:Form {
  }
  protected override async void OnLoad(EventArgs e){
  base.OnLoad(e);
- Text="FORGE 3D   |   Character Studio 0.2";
+ Text="FORGE 3D   |   Character Studio 0.3";
  MinimumSize=new System.Drawing.Size(990,680);
  Width=1380;Height=900;
  if(!test)WindowState=FormWindowState.Maximized;
@@ -96,12 +96,13 @@ class Host:Form {
  switch(v[0]){
  case "read":w.PostWebMessageAsString(File.ReadAllText("examples/Atlas.forge"));break;
  case "shot":
- if(v[1]=="organs"||v[1]=="fit"||v[1]=="rig"||v[1]=="body"||v[1]=="paint"||v[1]=="cloth"||v[1]=="depth")
+ if(v[1]=="layers"||v[1]=="muscle"||v[1]=="bone"||v[1]=="fat"||v[1]=="wear"||v[1]=="organs"||v[1]=="fit"||v[1]=="rig"||v[1]=="body"||v[1]=="paint"||v[1]=="cloth"||v[1]=="depth")
  using(var f=File.Create("tests/"+v[1]+".png"))await w.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,f);
  break;
  case "forge":File.WriteAllText("examples/Atlas.forge",v[1]);break;
  case "anatomy":File.WriteAllText("examples/Anatomia.forge",v[1]);break;
- case "person":case "glb":case "ai":case "cloth":case "gear":case "skin":File.WriteAllBytes("examples/"+v[0]+".glb",Convert.FromBase64String(v[1]));break;
+ case "stack":File.WriteAllText("examples/Camadas.forge",v[1]);break;
+ case "layers":case "person":case "glb":case "ai":case "cloth":case "gear":case "skin":File.WriteAllBytes("examples/"+v[0]+".glb",Convert.FromBase64String(v[1]));break;
  case "done":File.WriteAllText("tests/results.txt",v[1]);Close();break;
  case "error":File.WriteAllText("tests/error.txt",v[1]);Close();break;
  }
@@ -111,7 +112,3 @@ class Host:Form {
  }catch(Exception ex){if(test)File.WriteAllText("tests/error.txt",ex.ToString());else MessageBox.Show("Confira o WebView2 e a pasta app.\n"+ex.Message);Close();}
  }
 }
-
-
-
-

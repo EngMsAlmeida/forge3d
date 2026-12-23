@@ -7,3 +7,7 @@ Projeto v1 em JSON com parâmetros, cores, PNG das camadas, referências e anexo
 
 ## Versão 0.2
 src/pose-worker.js inicializa o modelo MediaPipe em um Worker por chamada. src/fit.js limita a entrada a 1024 px no maior lado, estima razões corporais normalizadas pelo tronco, limita parâmetros e, na GPU, rasteriza cores de triângulos frontais no atlas UV. A camada é separada. O Worker é descartado em sucesso, cancelamento ou erro. Não há coleta remota de imagens. src/organs.js constrói malhas de ilustração independentes em coordenadas da HM08. O formato v1 continua legível com valores padrão para novos campos.
+
+## Versão 0.3
+
+src/layers.js cria volumes, agrupa a geometria por camada com cores por vértice e aplica pesos segmentares no esqueleto existente. Órgãos e olhos têm seus transformes de repouso incorporados antes da vinculação. A superfície subcutânea herda UV e pesos. O contorno externo considera gordura, músculos, espessura da pele e estrutura óssea. O ajuste do tecido usa seções da pele amostradas a intervalos de 20 mm e 32 direções de suporte. O solver usa o mesmo limite a cada passo. Na exportação parcial, o programa cria uma hierarquia independente de ossos quando a pele não estiver incluída.

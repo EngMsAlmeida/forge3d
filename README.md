@@ -1,10 +1,14 @@
-# FORGE 3D · Character Studio
+# FORGE 3D · Character Studio 0.3
 
 **Criação de personagens para Windows x64 com processamento local.** Use uma foto frontal para ajustar um humanoide completo com UV e esqueleto. Pinte a superfície, crie peças de roupa e leve o resultado para outro editor em GLB.
 
 [Baixar para Windows](https://github.com/EngMsAlmeida/forge3d/releases/latest) · [Manual em português](USER_GUIDE.md) · [Testes](TEST_REPORT.md) · [Limitações](KNOWN_LIMITATIONS.md)
 
-![Personagem ajustado pela silhueta de uma referência de teste](tests/fit.png)
+![Vista dividida da anatomia em camadas](tests/layers.png)
+
+**Explore a versão 0.3** abrindo [Camadas.forge](examples/Camadas.forge) e clicando em Anatomia. Em um projeto novo, marque Anatomia por camadas. Alterne entre osso, músculo, órgãos, gordura, pele e roupa. As camadas compartilham o rig e podem ser exportadas separadamente.
+
+[Guia das camadas](ANATOMY.md) · [Exemplo 3D completo](examples/layers.glb) · [Captura da roupa](tests/wear.png)
 
 ## Comece em cinco passos
 

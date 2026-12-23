@@ -10,10 +10,11 @@ import {depth,cancelDepth} from './depth'
 import {estimate,projectPhoto,poseJob} from './fit'
 import {profiles,shape} from './core'
 import {organs,groups} from './organs'
+import {anatomical,composition,defaultsFor,readSettings,structures,linkedOrgans,linkEyes,surfaceFit} from './layers'
 const test=location.search==='?test',send=(k,v)=>chrome.webview.postMessage(k+'|'+v),$=s=>document.querySelector(s),wait=t=>new Promise(r=>setTimeout(r,t))
 document.body.innerHTML=`<header><svg viewBox="0 0 36 36" fill="#ffaa4b"><path d="M2 3H35L29 11H10V17H25L19 25H10V34L2 28Z"/></svg><strong>FORGE <span>3D</span></strong><nav></nav><button id="new">Novo</button><button id="open">Abrir</button><button id="save" class="primary">Salvar</button></header>
 <main><aside id="left"></aside><article><div class="tools"></div><small id="help"></small><div id="badge"></div></article><aside id="right"></aside></main>
-<footer><b>● LOCAL</b><span id="status">Pronto</span><span id="stats"></span>CHARACTER STUDIO &nbsp; / &nbsp; 0.2</footer>`
+<footer><b>● LOCAL</b><span id="status">Pronto</span><span id="stats"></span>CHARACTER STUDIO &nbsp; / &nbsp; 0.3</footer>`
 let right=$('#right'),left=$('#left'),view=$('article'),status=t=>$('#status').textContent=t
 function fail(e){status('Erro · '+(e.message||e));if(test)send('error',e+' '+e.stack)}
 window.onerror=(m,u,l,c,e)=>fail(e||m);window.onunhandledrejection=e=>fail(e.reason)
@@ -48,7 +49,7 @@ function frame(x=0,z=1,o=root){
  camera.position.copy(orbit.target).add(new V(x,.025,z).normalize().multiplyScalar(Math.max(v.y,v.x/camera.aspect,v.z,.1)*2.13))
  orbit.update()
 }
-function dispose(o){if(!o)return;o.removeFromParent();o.traverse(m=>{if(m.skeleton&&m!==parts.Roupa)m.skeleton.dispose();m.geometry?.dispose();if(m.material&&m.material!==mat){if(m.material.map!==tex)m.material.map?.dispose();m.material.dispose?.()}})}
+function dispose(o){if(!o)return;o.removeFromParent();o.traverse(m=>{if(m.skeleton&&(m===skin||m.skeleton!==skin?.skeleton))m.skeleton.dispose();m.geometry?.dispose();if(m.material&&m.material!==mat){if(m.material.map!==tex)m.material.map?.dispose();m.material.dispose?.()}})}
 function put(name,o){
  dispose(parts[name]);delete parts[name]
  if(o){o.name=name;parts[name]=o;root.add(o);o.visible=!project.hidden.includes(name)}
@@ -66,9 +67,17 @@ function makeBody(){
  let iris=new T.Mesh(new T.SphereGeometry(.006*p.altura/175),new T.MeshStandardMaterial({color:0x233443}))
  iris.position.z=.008*p.altura/175;eye.add(iris);eyes.add(eye)
  }
- put('Olhos',eyes)
- put('Órgãos',project.organs?.enabled?organs(p,project.organs):null)
- rigBody();if(project.dress?.bound&&parts.Roupa)recloth()
+ rigBody()
+ put('Olhos',project.stack.enabled?linkEyes(eyes,skin.skeleton):eyes)
+ let built=project.stack.enabled?structures(p,project.stack,skin):{}
+ for(let k of anatomical.slice(0,3))put(k,built[k])
+ rebuildOrgans()
+ if(parts.Roupa)recloth()
+ if(workspace==='Anatomia')tree()
+}
+function rebuildOrgans(){
+ let d=project.organs
+ put('Órgãos',d?.enabled?(project.stack.enabled?linkedOrgans(project.p,d,skin.skeleton):organs(project.p,d)):null)
 }
 function layer(name){let c=document.createElement('canvas');c.width=c.height=project.resolution;return {name,c,alpha:100,on:true,blend:'source-over'}}
 function mix(){
@@ -81,6 +90,7 @@ function save(){return JSON.stringify({...project,layers:layers.map(({c,...l})=>
 async function load(data){
  let p=JSON.parse(data)
  if(!Object.hasOwn(profiles,p.profile))p.profile='Neutro'
+ p.stack=readSettings(p.profile,p.stack)
  p.p={...shape,...p.p}
  if(!Object.keys(shape).every(k=>Number.isFinite(p.p[k])&&p.p[k]>=70&&p.p[k]<=135))throw Error('Proporções inválidas')
  if(p.organs&&(!Array.isArray(p.organs.hidden)||!Array.isArray(p.organs.scale)||!p.organs.scale.every(x=>Number.isFinite(x)&&x>=60&&x<=140)))throw Error('Órgãos inválidos')
@@ -109,7 +119,7 @@ function tree(){
  left.replaceChildren();h('Cena',left)
  for(let [name,o] of Object.entries(parts)){
  let line=el(left,'div','','item'),i=el(line,'input');i.type='checkbox';i.checked=o.visible;i.onchange=()=>{o.visible=i.checked;project.hidden=Object.keys(parts).filter(k=>!parts[k].visible);stats()}
- btn(line,name,()=>{chosen=name;ui(name==='Órgãos'?'Anatomia':name==='Roupa'?'Moda':name==='Corpo'||name==='Olhos'?'Corpo':'Acessórios')},chosen===name?'active':'')
+ btn(line,name==='Corpo'?'Pele · corpo':name,()=>{chosen=name;if(anatomical.includes(name))project.stack.view=name;ui(anatomical.includes(name)?'Anatomia':name==='Roupa'?'Moda':name==='Corpo'||name==='Olhos'?'Corpo':'Acessórios')},chosen===name?'active':'')
  }
  h('Visualização',left);field(left,'Grade','checkbox',grid.visible,v=>grid.visible=v)
  range('Luz principal',0,5,key.intensity,v=>key.intensity=v,left,.1)
@@ -129,9 +139,9 @@ function tools(){
 }
 function anatomy(){
  h('Perfil corporal · HM08')
- select(row(),Object.keys(profiles),project.profile,k=>{project.profile=k;project.p={...profiles[k],altura:project.p.altura};makeBody();ui();frame()})
+ profileSelect()
  let r=row()
- btn(r,'Restaurar',()=>{project.p={...profiles[project.profile]};makeBody();ui();frame()})
+ btn(r,'Restaurar',()=>changeProfile(project.profile,175))
  btn(r,'Rosto',()=>{orbit.target.copy(deform(project.p,0,7.2,.6));camera.position.copy(orbit.target).add(new V(0,0,.7));orbit.update()})
  let focus=project.profile==='Feminino'?['busto','pelve','glúteos','coxas']:project.profile==='Masculino'?['tórax','peitoral','pescoço','mandíbula']:[]
  for(let k of new Set([...focus,...Object.keys(defaults),...Object.keys(shape)])){
@@ -141,9 +151,47 @@ function anatomy(){
  range(k[0].toUpperCase()+k.slice(1)+(height?' base · cm':' · %'),height?140:70,height?215:135,project.p[k],v=>{project.p[k]=v;makeBody()})
  }
 }
+function changeProfile(k,height=project.p.altura){
+ project.profile=k;project.p={...profiles[k],altura:height}
+ project.stack.values={...composition[k]};makeBody();ui();frame()
+}
+function profileSelect(){
+ select(row(),Object.keys(profiles),project.profile,k=>changeProfile(k))
+}
+function enableStack(enabled){
+ project.stack.enabled=enabled
+ if(enabled){
+  project.organs??={hidden:[],scale:groups.map(()=>100)}
+  project.organs.enabled=true
+  project.hidden=project.hidden.filter(k=>!anatomical.includes(k))
+ }
+ makeBody();ui()
+}
+function layerControls(){
+ const s=project.stack
+ field(right,'Anatomia por camadas','checkbox',s.enabled,enableStack)
+ if(!s.enabled)return
+ profileSelect()
+ h('Inspeção · só na tela')
+ const views=['Dividido','Ossos','Músculos','Órgãos','Gordura','Pele','Roupa']
+ select(row(),views,s.view,v=>{s.view=v;ui()})
+ if(s.view==='Dividido')range('Linha de corte',-100,100,s.cut,v=>s.cut=v)
+ if(!['Pele','Roupa'].includes(s.view))range('Pele sobre as estruturas · %',0,100,s.opacity,v=>{s.opacity=v;setSurface()})
+ h('Composição · '+project.profile)
+ const labels={ossatura:'Espessura dos ossos',massa:'Massa muscular',braquial:'Músculo dos braços',pernas:'Músculo das pernas',adiposo:'Gordura geral',central:'Gordura abdominal',quadril:'Gordura no quadril',pele:'Espessura da pele'}
+ let focus={Feminino:['quadril','pernas','adiposo'],Masculino:['braquial','massa','central'],Neutro:[]}
+ for(let k of new Set([...focus[project.profile],...Object.keys(labels)])){
+  range(labels[k]+' · %',60,150,s.values[k],v=>{s.values[k]=v;makeBody()})
+ }
+ btn(row(),'Restaurar composição',()=>{s.values={...composition[project.profile]};makeBody();ui()})
+ if(project.dress)range('Folga da roupa · mm',0,35,s.clearance,v=>{s.clearance=v;recloth()})
+ else note('Crie uma peça em Moda para testar o caimento.')
+ note('Valores relativos ao modelo. As caixas da cena controlam a exportação. As vistas de inspeção só mudam a tela.')
+}
 let opacity=.18
 function internal(){
  const d=project.organs??={enabled:false,hidden:[],scale:groups.map(()=>100)}
+ layerControls()
  h('Anatomia ilustrativa')
  field(right,'Incluir órgãos','checkbox',d.enabled,v=>{
   d.enabled=v;project.hidden=project.hidden.filter(k=>k!=='Órgãos')
@@ -151,31 +199,46 @@ function internal(){
  })
  note('Modelos estilizados para criação artística. Sem finalidade clínica. A transparência vale só nesta vista.')
  if(!d.enabled)return
- range('Opacidade do corpo',0,100,Math.round(opacity*100),v=>mat.opacity=opacity=v/100)
+ if(!project.stack.enabled)range('Opacidade do corpo',0,100,Math.round(opacity*100),v=>mat.opacity=opacity=v/100)
  btn(row(),'Focar tronco',()=>{orbit.target.copy(deform(project.p,0,2.88,0));camera.position.copy(orbit.target).add(new V(0,0,1.41));orbit.update()})
  groups.forEach((name,i)=>{
-  let o=parts['Órgãos'].children[i]
-  field(right,name,'checkbox',o.visible,v=>{o.visible=v;d.hidden=groups.map((_,j)=>j).filter(j=>!parts['Órgãos'].children[j].visible);stats()})
-  range('Escala · %',60,140,d.scale[i],v=>{d.scale[i]=v;o.scale.setScalar(v/100*project.p.altura/1665.89)})
+  field(right,name,'checkbox',!d.hidden.includes(i),v=>{parts['Órgãos'].children[i].visible=v;d.hidden=groups.map((_,j)=>j).filter(j=>!parts['Órgãos'].children[j].visible);stats()})
+  range('Escala · %',60,140,d.scale[i],v=>{d.scale[i]=v;rebuildOrgans();tree()})
  })
 }
 function ui(tab=workspace){
  if(workspace==='Movimento'&&tab!=='Movimento'){playing=false;clock=0;joints.forEach(b=>b.rotation.x=0);helper.visible=false;skeletonShown=false}
  
  workspace=tab;let nav=$('nav');nav.replaceChildren()
- const inside=tab==='Anatomia'&&!!project.organs?.enabled
- mat.transparent=inside;mat.opacity=inside?opacity:1;mat.depthWrite=!inside;mat.needsUpdate=true
+ setSurface()
  let pages={Criar:create,Corpo:anatomy,Anatomia:internal,Textura:paint,Moda:fashion,Acessórios:equipment,Movimento:motion,Exportar:exportPage}
  for(let k in pages)btn(nav,k,()=>ui(k),workspace===k?'active':'')
  right.replaceChildren();el(right,'h2',workspace);tree();tools();pages[workspace]()
 }
 const parse=async b=>(await new GLTFLoader(new T.LoadingManager().setURLModifier(u=>{if(!/^(data:|blob:)/.test(u))throw Error('Use GLB ou glTF incorporado');return u})).parseAsync(b,'')).scene
+// Shared joints live inside the body. Supply an independent hierarchy if the skin is omitted.
+function exportRig(o){
+ if(o===skin||o===root&&skin.visible)return o
+ let needsBones=false
+ o.traverseVisible(m=>{if(m.isSkinnedMesh&&m.skeleton===skin.skeleton)needsBones=true})
+ if(!needsBones)return o
+ let group=new T.Group(),b=joints[0].clone(),bones=[]
+ b.traverse(n=>bones.push(n));group.add(b)
+ const skeleton=new T.Skeleton(joints.map(j=>bones.find(n=>n.name===j.name)),skin.skeleton.boneInverses.map(i=>i.clone()))
+ for(let item of o===root?root.children:[o]){
+  if(!item.visible)continue
+  let copy=item.clone()
+  copy.traverse(n=>{if(n.isSkinnedMesh&&n.skeleton===skin.skeleton)n.bind(skeleton,new T.Matrix4())})
+  group.add(copy)
+ }
+ group.userData.independentRig=true
+ return group
+}
 async function binary(o,binary=true){
- if(o===parts.Roupa&&o.isSkinnedMesh)o=independentDress()
- else if(o===root&&!skin.visible&&parts.Roupa?.isSkinnedMesh&&parts.Roupa.visible)throw Error('Selecione Roupa para exportar sem o corpo')
+ o=exportRig(o)
  let report=validate(o)
  let file=await new GLTFExporter().parseAsync(o,{binary,onlyVisible:true,animations:clips(o)})
- if(binary){let check=await parse(file),r=validate(check);dispose(check);if(r.tris!==report.tris||r.maps<report.maps)throw Error('Falha na validação do GLB');status('GLB verificado · '+r.tris+' triângulos · '+r.maps+' mapas')}
+ if(binary){let check=await parse(file),r=validate(check);dispose(check);if(r.tris!==report.tris||r.maps<report.maps||r.skins!==report.skins)throw Error('Falha na validação do GLB');status('GLB verificado · '+r.tris+' triângulos · '+r.maps+' mapas')}
  return file
 }
 function exportPage(){
@@ -192,10 +255,41 @@ function exportPage(){
  note('O GLB passa por reimportação em memória. Confira encaixes e deformações no destino.');lodUI()
 }
 const wire=new T.MeshBasicMaterial({wireframe:true,color:0xffb560}),norm=new T.MeshNormalMaterial(),solid=new T.MeshStandardMaterial()
+const cutA=new T.Plane(new V(-1,0,0)),cutB=new T.Plane(new V(1,0,0))
+const leftCut=[cutA],rightCut=[cutB]
+renderer.localClippingEnabled=true
+function viewing(){
+ return project?.stack.enabled&&['Anatomia','Movimento'].includes(workspace)?project.stack.view:null
+}
+function setSurface(){
+ const v=viewing()
+ mat.opacity=v&&!['Pele','Roupa'].includes(v)?project.stack.opacity/100:!v&&workspace==='Anatomia'&&project.organs?.enabled?opacity:1
+ mat.transparent=mat.opacity<1;mat.depthWrite=!mat.transparent;mat.needsUpdate=true
+}
+function renderStack(view){
+ const hidden=[]
+ const split=view==='Dividido'
+ cutA.constant=project.stack.cut*.005;cutB.constant=-cutA.constant
+ for(let [name,o] of Object.entries(parts)){
+  if(!o.visible)continue
+  const keep=name==='Corpo'||name===view||split&&['Músculos','Ossos','Órgãos'].includes(name)||
+   name==='Olhos'&&['Pele','Roupa'].includes(view)||
+   view==='Roupa'&&!anatomical.includes(name)
+  if(!keep){o.visible=false;hidden.push(o);continue}
+  if(split&&name!=='Corpo')o.traverse(m=>{if(m.material)m.material.clippingPlanes=name==='Músculos'?leftCut:rightCut})
+ }
+ try{renderer.render(scene,camera)}finally{
+  for(let o of hidden)o.visible=true
+  if(split)for(let k of anatomical)parts[k]?.traverse(m=>{if(m.material)m.material.clippingPlanes=null})
+ }
+}
 function render(now){
  requestAnimationFrame(render);tick(now)
  scene.overrideMaterial=({'Arame':wire,'Normais':norm,'Sólido':solid})[mode]||null
- renderer.render(scene,camera)
+ const view=viewing()
+ if(view&&mode==='Material')renderStack(view)
+ else if(project?.stack.enabled&&!view&&skin.visible&&mode==='Material')renderStack('Roupa')
+ else renderer.render(scene,camera)
 }
 requestAnimationFrame(render)
 let brush={color:'#ea6426',size:22,opacity:100,hard:70,flow:85,angle:0,tool:'Pincel'},drawing=false,last=null,showUV=true
@@ -405,13 +499,13 @@ function recloth(){
  let d=project.dress
  if(!d){put('Roupa');cloth=null;return}
  if(!d.pattern.every(p=>p.length>=2&&p.length<=24&&p.every(w=>w>=300&&w<=1150)))throw Error('Largura do painel fora de 300–1150 mm')
- cloth=garment(d.pattern,d.seams,d.top/1000,d.length/1000,d.stiff)
+ const fit=project.stack.enabled?surfaceFit(skin,project.stack.clearance):null
+ cloth=garment(d.pattern,d.seams,d.top/1000,d.length/1000,d.stiff,fit,d.baked)
  let m=new T.Mesh(cloth.g,new T.MeshStandardMaterial({color:d.color,side:T.DoubleSide,roughness:d.rough}))
  if(d.print){
  let map=new T.TextureLoader().load(d.print,()=>{map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.setScalar(d.repeat||1);map.center.set(.5,.5);map.rotation=(d.angle||0)*Math.PI/180;map.needsUpdate=true})
  m.material.map=map
  }
- if(d.baked?.length===cloth.g.attributes.position.array.length){cloth.g.attributes.position.array.set(d.baked);cloth.g.computeVertexNormals()}
  put('Roupa',m);if(d.bound)bindDress()
 }
 function patternPoints(p,l){
@@ -556,6 +650,7 @@ function rigBody(){
  helper=new T.SkeletonHelper(skin);helper.material.depthTest=false;helper.renderOrder=4;helper.visible=skeletonShown;scene.add(helper)
 }
 function angle(i,t,name){
+ if(project.stack.enabled&&name==='Respirar'&&i===3)return .023*Math.sin(t*Math.PI*2)
  if(i<6)return 0
  let u=Math.sin(t*Math.PI*2)*(i>=12?-1:1),k=(i-6)%6
  if(name==='Atacar')return i===9?-1.25*(1-Math.cos(t*Math.PI*2)):i===10?-.45:0
@@ -567,14 +662,15 @@ function pose(t){
  clock=t
  joints.forEach((b,i)=>b.rotation.x=angle(i,t,action))
  skin.updateMatrixWorld(true);skin.boundingSphere=null
+ for(let part of Object.values(parts))part.traverse(o=>{if(o.isSkinnedMesh)o.boundingSphere=null})
  if($('#timeline'))$('#timeline').value=t
 }
 function clips(o){
- if(!o.isSkinnedMesh&&(o!==root||!skin.visible))return [];if(!o.isSkinnedMesh&&o!==root)return [];if(o.isSkinnedMesh&&!['Corpo','Roupa'].includes(o.name))return []
+ if(!o.userData.independentRig&&o!==root&&!(o.isSkinnedMesh&&['Corpo','Roupa'].includes(o.name)))return []
  return actions.map(name=>{
  let tracks=[]
  joints.forEach((b,i)=>{
- if(i<6)return
+ if(i<6&&i!==3)return
  let times=[],values=[]
  for(let j=0;j<=30;j++){times.push(j/30);values.push(...new T.Quaternion().setFromAxisAngle(new V(1,0,0),angle(i,j/30,name)).toArray())}
  tracks.push(new T.QuaternionKeyframeTrack(b.name+'.quaternion',times,values))
@@ -589,6 +685,7 @@ function tick(now){
 }
 function motion(){
  h('Rig · 18 ossos')
+ if(project.stack.enabled)select(row(),['Dividido','Ossos','Músculos','Órgãos','Gordura','Pele','Roupa'],project.stack.view,v=>{project.stack.view=v;setSurface()})
  field(right,'Mostrar esqueleto','checkbox',skeletonShown,v=>skeletonShown=helper.visible=v)
  select(row(),actions,action,v=>{action=v;pose(0)})
  let r=row()
@@ -624,13 +721,6 @@ function motion(){
  m.bind(skin.skeleton,new T.Matrix4())
  o.removeFromParent();delete parts.Roupa;put('Roupa',m)
  project.dress.bound=true
-}
-function independentDress(){
- let o=parts.Roupa,m=new T.SkinnedMesh(o.geometry,o.material),b=joints[0].clone(),bones=[]
- b.traverse(n=>bones.push(n))
- m.add(b);m.name='Roupa'
- m.bind(new T.Skeleton(joints.map(j=>bones.find(n=>n.name===j.name)),skin.skeleton.boneInverses.map(i=>i.clone())),new T.Matrix4())
- return m
 }
 function optimize(cell){
  let g=skin.geometry,idx=g.index.array,p=g.attributes.position,u=g.attributes.uv,groups=new Map(),ids=[],map=[],out=[]
@@ -673,6 +763,28 @@ function lodUI(){
  })
 }
 
+// Verify containment independently using point-in-polygon on sampled cloth rings.
+function skirtCoverage(){
+ let g=parts.Roupa.geometry.attributes.position,p=skin.geometry.attributes.position
+ let outside=0,total=0
+ for(let j=1;j<26;j++){
+  let ring=[]
+  for(let i=0;i<=24;i++)ring.push(new V().fromBufferAttribute(g,j*25+i))
+  for(let i=24;i>=0;i--)ring.push(new V().fromBufferAttribute(g,675+j*25+i))
+  let y=ring.reduce((s,a)=>s+a.y,0)/ring.length
+  for(let k=0;k<p.count;k++){
+   if(Math.abs(p.getY(k)-y)>.006||Math.abs(p.getX(k))>.32)continue
+   let x=p.getX(k),z=p.getZ(k),inside=false
+   for(let i=0;i<ring.length;i++){
+    const a=ring[i],b=ring[(i+1)%ring.length]
+    if((a.z>z)!==(b.z>z)&&x<(b.x-a.x)*(z-a.z)/(b.z-a.z)+a.x)inside=!inside
+   }
+   total++
+   if(!inside)outside++
+  }
+ }
+ return {total,outside}
+}
 async function check(){
  let report=[],shot=async k=>{await wait(550);send('shot',k);await wait(400)},assert=(b,t)=>{if(!b)throw Error(t);report.push(t)}
  await shot('body')
@@ -758,8 +870,54 @@ await addItem('Mochila','data:;base64,AA==','box')
  ui('Anatomia');right.querySelector('button').click();await shot('organs');ui('Exportar')
  report.push({internal:validate(await parse(await binary(parts['Órgãos'])))})
  send('anatomy',organsFile)
+ await load(full)
+ enableStack(true)
+ changeProfile('Feminino')
+ const savedSkin=atlas.toDataURL(),sample=g=>g.attributes.position.array.slice()
+ let surface=sample(skin.geometry),fat0=parts.Gordura.userData.meanDepth
+ let beforeFit=sample(parts.Roupa.geometry)
+ project.stack.values.adiposo=138;project.stack.values.quadril=135
+ makeBody()
+ assert(parts.Gordura.userData.meanDepth>fat0&&surface.some((x,i)=>Math.abs(x-skin.geometry.attributes.position.array[i])>.001),'Gordura altera a superfície')
+ assert(beforeFit.some((x,i)=>Math.abs(x-parts.Roupa.geometry.attributes.position.array[i])>.0001),'Roupa acompanha contorno')
+ assert(atlas.toDataURL()===savedSkin,'Pintura preservada')
+ let measures={}
+ for(let k of Object.keys(profiles)){
+  changeProfile(k)
+  measures[k]=parts.Gordura.userData.meanDepth
+  let coverage=skirtCoverage()
+  report.push({profile:k,coverage})
+  assert(coverage.total>10&&coverage.outside===0,'Contorno da saia · '+k+' '+JSON.stringify(coverage))
+  assert(anatomical.every(n=>!!parts[n])&&parts.Roupa.skeleton===skin.skeleton,'Camadas e rig · '+k)
+ }
+ report.push({measures})
+ function movement(mesh,t,clip){
+  action=clip;pose(0)
+  let p=[],count=mesh.geometry.attributes.position.count
+  for(let i=0;i<count;i+=19)p.push(mesh.getVertexPosition(i,new V()))
+  pose(t)
+  return Math.max(...p.map((a,i)=>a.distanceTo(mesh.getVertexPosition(i*19,new V()))))
+ }
+ for(let k of ['Ossos','Músculos','Gordura','Corpo','Roupa'])assert(movement(parts[k],.25,'Caminhar')>.001,'Movimento · '+k)
+ assert(movement(parts['Órgãos'].children[1],.25,'Respirar')>.0005,'Tórax e pulmões')
+ pose(0);action='Caminhar'
+ changeProfile('Feminino')
+ ui('Anatomia');frame()
+ for(let [view,shotName] of [['Ossos','bone'],['Músculos','muscle'],['Gordura','fat'],['Roupa','wear'],['Dividido','layers']]){
+  project.stack.view=view;ui();await shot(shotName)
+ }
+ let portable=save();await load(portable);await wait(250)
+ assert(project.stack.view==='Dividido'&&project.profile==='Feminino'&&project.stack.enabled,'Projeto em camadas reaberto')
+ send('stack',portable)
+ let whole=await binary(root),loaded=await new GLTFLoader().parseAsync(whole,'')
+ let result=validate(loaded.scene)
+ assert(result.skins===14&&loaded.animations.length===4,'GLB com seis camadas e quatro movimentos')
+ report.push({stack:result})
+ send('layers',(await dataURL(new Blob([whole]))).split(',')[1])
+ for(let k of anatomical){
+  let reloaded=await new GLTFLoader().parseAsync(await binary(parts[k]),'')
+  assert(validate(reloaded.scene).skins>0&&reloaded.animations.length===4,'GLB modular · '+k)
+ }
  send('done',JSON.stringify(report))
 }
 load(JSON.stringify(fresh())).then(()=>test&&check()).catch(fail)
-
-

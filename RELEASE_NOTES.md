@@ -1,3 +1,14 @@
+# 0.3 · Anatomia por camadas
+
+Abra examples/Camadas.forge e selecione Anatomia. Para começar do zero, marque Anatomia por camadas no mesmo painel.
+
+- Ossos, músculos, órgãos, gordura, pele e roupas com rig compartilhado e vista dividida.
+- Oito controles de composição com valores iniciais e ordem de edição conforme o perfil.
+- Ajuste da roupa pelo contorno de repouso, com folga em milímetros.
+- Reimportação de GLB completo e de camadas independentes. Projetos anteriores continuam com o modo antigo até a ativação.
+
+As formas internas são ilustrações. Confira penetrações em poses extremas. A superfície subcutânea não constitui uma simulação de tecido biológico. O modelo de pose permanece opcional e é baixado diretamente do Google em Criar.
+
 # 0.1 · Protótipo para Windows
 Inclui criação manual, pintura, relevo por IA, vestuário básico, simulação, equipamento, rig e exportação. O perfil de uso mínimo foi testado localmente. As funções de vestuário e movimento são experimentais. Veja TEST_REPORT.md e KNOWN_LIMITATIONS.md antes de planejar produção.
 

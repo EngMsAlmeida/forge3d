@@ -13,3 +13,7 @@ Fase 9 · Raiz e pesos corrigidos na pose de teste. Worker cancelável, estampas
 
 ## 0.2
 Novo pipeline em src/fit.js e src/pose-worker.js. A segunda execução na mesma janela travou com o runtime compartilhado. Isolamos chamadas em Workers descartáveis e limitamos máscaras à GPU após reproduzir erro de canal na CPU. O WebView2 escolhia a Intel UHD. Com preferência por alto desempenho, os dois contextos de teste identificaram a RTX 3050. Adicionamos perfis, anatomia interna e instalação local de pesos com hash fixo.
+
+## Versão 0.3
+
+Integração do esqueleto ilustrativo, músculos, órgãos, gordura, pele e roupas. A primeira malha de saia atravessava as coxas. A correção por elipses ampliadas deixou folgas excessivas. A versão seguinte usa limites direcionais calculados da pele e mede a cobertura da saia em seções transversais. A suíte valida perfis, movimentos, persistência e arquivos modulares.

@@ -1,3 +1,14 @@
+# Testes de integração · 0.3
+
+O FORGE3D.exe executou a suíte local no Windows com a RTX 3050 Laptop 6 GB identificada pelo contexto gráfico de renderização e pelo Worker de IA. Pico amostrado de 513 MiB na placa inteira e 937 MiB na soma dos conjuntos de trabalho do host e processos WebView2. Não são medições de alocação exclusiva. O processamento de imagem continua funcionando na GPU e na CPU.
+
+- Aumento do tecido adiposo alterou a superfície e o contorno da roupa. A imagem da pintura permaneceu idêntica.
+- O teste de cobertura mede a inclusão dos vértices próximos a 25 anéis horizontais da saia em repouso. Foram 521 verificações no perfil neutro, 509 no feminino e 522 no masculino, sem pontos fora do contorno na amostra final. Isso não garante ausência de interseções entre triângulos ou durante o movimento.
+- Amostras de vértices de ossos, musculatura, gordura, pele e roupa se deslocaram no ciclo Caminhar. Os pulmões acompanharam o tórax em Respirar. O arquivo Camadas.forge foi reconstruído a partir do estado serializado.
+- Reimportação do GLB completo com 193.680 triângulos, 14 malhas com pesos, dois mapas, quatro clipes e zero faces degeneradas detectadas. Os arquivos de ossos, musculatura, gordura e órgãos também foram reimportados individualmente com skin e animações.
+- Capturas de verificação em [vista dividida](tests/layers.png), [ossos](tests/bone.png), [músculos](tests/muscle.png), [gordura](tests/fat.png) e [roupa](tests/wear.png).
+
+Os dados em tests/results.txt, tests/ram.csv e tests/vram.csv correspondem à versão 0.3. As medições abaixo registram as versões anteriores.
 # Testes de integração · 0.2
 
 Suíte executada pelo FORGE3D.exe no notebook com RTX 3050 Laptop de 6 GB. O viewport e o Worker de pose identificaram NVIDIA via ANGLE e Direct3D 11. A análise com pose e máscara levou 3,856 s numa rodada e 0,567 s na rodada final. Em CPU, apenas pontos corporais levaram 0,315 s na rodada final. São tempos de análise da imagem, excluindo montagem do atlas, exportação e interface.
@@ -30,4 +41,3 @@ O executável da raiz foi aberto no Windows em modo normal, janela FORGE 3D | Ch
 Amostras em tests/ram.csv somam working sets do host e processos WebView2, incluindo possíveis páginas compartilhadas. Máximo observado de 1160 MiB durante a suíte. tests/vram.csv registrou 0 MiB de uso global da NVIDIA nas amostras finais. Não mede memória compartilhada da GPU integrada nem permite atribuir consumo por processo. Inferência em CPU.
 
 Capturas em tests/body.png, paint.png, depth.png, cloth.png e rig.png. A prova inicial indicou alongamento excessivo do tecido. Foram adicionados limites de distância. Revisão visual posterior encontrou influência do braço no quadril e movimento da raiz. Ambos foram corrigidos na pose testada. A contagem de faces degeneradas usa área geométrica e não atesta ausência de interseções.
-

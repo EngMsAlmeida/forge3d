@@ -16,3 +16,7 @@
 Na primeira execução da distribuição pública, em Criar baixe o modelo de pose. Escolha o perfil em Corpo antes de fazer a análise. Use uma imagem frontal de uma única pessoa de corpo inteiro. Evite braços cruzados e peças largas. Em Criar escolha Gerar personagem 360°. Essa ação ajusta a base do projeto atual. Na mesma sessão, em Criar use Reverter último ajuste para desfazer esse passo. A projeção opcional de cor na GPU cria uma camada que pode ser apagada ou retocada. O modo CPU usa apenas pontos corporais. O botão Gerar relevo 3D mantém a função anterior.
 
 Abra Anatomia e marque Incluir órgãos. Use Focar tronco, depois F para retornar ao enquadramento completo. Desmarque os grupos que não quiser exportar. Salve o projeto para preservar as escalas e a visibilidade. Fotografias de referência ficam dentro do arquivo salvo e podem ser copiadas por quem tiver acesso a ele.
+
+## Versão 0.3 · Anatomia por camadas
+
+Veja [Anatomia por camadas](ANATOMY.md). Abra examples/Camadas.forge e clique em Anatomia. Inspecione a vista Dividido, ajuste a composição, alterne para Roupa e teste o resultado em Movimento. No modo básico apenas a pele é articulada com o rig e as roupas podem ser vinculadas. Ative as camadas para integrar as formas internas.

@@ -10,3 +10,7 @@
 ## Atualização 0.2
 O ajuste automático por IA agora existe sobre uma base compartilhada. Não há reconstrução volumétrica livre, estimativa de altura absoluta, identidade facial ou reconstrução das costas. A projeção pode duplicar sombras ou deslocar olhos e articulações. O modo CPU não oferece segmentação ou projeção. Órgãos são estilizados, estáticos e sem simulação biológica. A anatomia interna pode atravessar a superfície em escalas extremas.
 
+
+## Versão 0.3
+
+No modo de camadas os órgãos acompanham os segmentos do rig. O modo básico da versão anterior preserva os órgãos estáticos. A anatomia é aproximada, sem reconstrução interna por imagem. Volumes internos podem se sobrepor entre si ou atravessar a superfície, especialmente nas proporções extremas. As vistas de inspeção usam o modo Material. O contorno da roupa foi avaliado em repouso, sem validação de colisão contínua em movimento.
