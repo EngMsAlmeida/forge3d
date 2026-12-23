@@ -8,7 +8,7 @@ export function garment(pattern,seams,top,scale,stiff){
  let a=pts.length,r=w/Math.PI/1000
  pts.push(new V(Math.sin(t)*r,top-v*scale,Math.cos(t)*r*.8*(side?-1:1)+.025+(side?-.012:.012)))
  uv.push(u,1-v)
- if(!j)pins.push(a)
+ if(!j)pins.push(a);else link(a,a-j*row,.68)
  if(i)link(a,a-1)
  if(j)link(a,a-row)
  if(i&&j){
@@ -19,7 +19,7 @@ export function garment(pattern,seams,top,scale,stiff){
  }
  let g=geometry(pts,uv,ix),old=pts.map(v=>v.clone()),fixed=new Set(pins),delta=new V()
  function step(gravity,rx,rz){
- pts.forEach((v,i)=>{if(fixed.has(i))return;delta.subVectors(v,old[i]).multiplyScalar(.97);old[i].copy(v);v.add(delta);v.y-=gravity/3600})
+ pts.forEach((v,i)=>{if(fixed.has(i))return;delta.subVectors(v,old[i]).multiplyScalar(.97);old[i].copy(v);v.add(delta);v.y-=gravity/14400})
  for(let iter=0;iter<5;iter++){
  for(let [a,b,k,l] of links){
  let d=delta.subVectors(pts[b],pts[a]).length()
@@ -38,3 +38,4 @@ export function garment(pattern,seams,top,scale,stiff){
  }
  return {g,step}
 }
+

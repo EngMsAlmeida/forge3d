@@ -407,7 +407,25 @@ function fashion(){
  physics(d,change)
  btn(row(),'Excluir roupa',()=>{delete project.dress;recloth();chosen='Corpo';ui()})
 }
-function simulate(){}function physics(){note("Simulação em desenvolvimento")}function motion(){note('Indisponível')}function rigBody(){}function clips(){return []}function tick(){simulate()}
+let steps=0
+function physics(d,change){
+ h('Simulação · experimental')
+ note('Topo fixo e colisão por elipse. O avatar não é uma superfície de colisão exata.')
+ range('Rigidez',.15,1,d.stiff,v=>{d.stiff=v;change()},right,.01)
+ range('Gravidade',0,15,d.gravity,v=>d.gravity=v,right,.1)
+ let r=row()
+ btn(r,'Simular',()=>{steps=0;sim=true},'primary');btn(r,'Pausar',()=>sim=false);btn(r,'Reiniciar',change)
+}
+function simulate(){
+ if(!sim||!cloth)return
+ let d=project.dress,p=project.p,s=p.altura/175
+ try{
+ cloth.step(d.gravity,.224*s*Math.max(p.quadril/100,p.volume/100),.158*s*Math.max(1,p.volume/100))
+ d.baked=Array.from(cloth.g.attributes.position.array)
+ status('Tecido · '+(++steps)+' / 240 passos')
+ if(steps>=240)sim=false
+ }catch(e){sim=false;fail(e)}
+}function motion(){note('Indisponível')}function rigBody(){}function clips(){return []}function tick(){simulate()}
 async function check(){
  let report=[],shot=async k=>{await wait(550);send('shot',k);await wait(400)},assert=(b,t)=>{if(!b)throw Error(t);report.push(t)}
  await shot('body')
@@ -436,6 +454,11 @@ ui('Moda');right.querySelector('button').click()
  let d=project.dress;d.pattern[0][1]=735;recloth()
  for(let svg of [true,false])assert(importPattern(cutFile(d,svg),svg).pattern[1]===735,'Molde '+(svg?'SVG':'DXF'))
  report.push(validate(parts.Roupa))
+ let orig=cloth.g.attributes.position.getY(504);steps=0;sim=true;for(let i=0;i<70;i++)simulate();sim=false
+ let final=cloth.g.attributes.position.getY(504);assert(Math.abs(final-orig)>.00001,'Deslocamento do tecido')
+ report.push({orig,final});await load(save());assert(parts.Roupa.geometry.attributes.position.getY(504)===final,'Persistência simulação')
+ ui('Moda');await shot('cloth')
+ send('cloth',(await dataURL(new Blob([await binary(parts.Roupa)]))).split(',')[1])
  send('done',JSON.stringify(report))
 }
 load(JSON.stringify(fresh())).then(()=>test&&check()).catch(fail)
